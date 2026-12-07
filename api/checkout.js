@@ -101,6 +101,20 @@ export default async function handler(req, res) {
           },
         };
 
+    // Christmas offer: first-time paying web customers only, no stacking.
+    let christmasEligible = false;
+    if (!stillActive && rawTier === "free" && !source.match(/stripe|apple|founder/) && !profile.premium_until && plan !== "student" &&
+        Date.now() < Date.parse("2026-12-27T00:00:00+08:00")) {
+      const [promotion, invoices, subscriptions, payments] = await Promise.all([
+        stripe.promotionCodes.retrieve("promo_1Uk32tLytdJimLtBAyPMQFjP"),
+        stripe.invoices.list({ customer: customerId, limit: 1 }),
+        stripe.subscriptions.list({ customer: customerId, status: "all", limit: 1 }),
+        stripe.paymentIntents.list({ customer: customerId, limit: 1 }),
+      ]);
+      christmasEligible = promotion.active && (!promotion.expires_at || promotion.expires_at * 1000 > Date.now()) &&
+        !invoices.data.length && !subscriptions.data.length && !payments.data.length;
+    }
+
     const session = await stripe.checkout.sessions.create({
       mode: "subscription",
       customer: customerId,
@@ -109,7 +123,7 @@ export default async function handler(req, res) {
       cancel_url: `${origin}/?premium=0`,
       client_reference_id: user.id,
       subscription_data: { metadata: { supabase_uid: user.id, plan, tier: selected.tier } },
-      allow_promotion_codes: true,
+      ...(christmasEligible ? { discounts: [{ promotion_code: "promo_1Uk32tLytdJimLtBAyPMQFjP" }] } : { allow_promotion_codes: true }),
     });
 
     return res.status(200).json({ url: session.url });
