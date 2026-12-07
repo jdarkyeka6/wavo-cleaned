@@ -206,7 +206,7 @@ export default function BlackPlanEnhancement() {
     <article className={`wpp-plan wavo-black-plan ${isBlack ? 'current' : ''}`}>
       <div className="wpp-plan-title">
         <span className="wavo-black-icon"><Crown size={18}/></span>
-        <div><strong>Black</strong><small>{priceLabel}</small></div>
+        <div><strong>Black</strong><small>{priceLabel}</small>{!isNativeApp && profile && !activePaid && Date.now() < Date.parse('2026-12-27T00:00:00+08:00') && <div style={{color:'#a7f3d0',fontWeight:700,fontSize:13}}>A$74.99 first month · 25% off</div>}</div>
         {isBlack && <em>Current</em>}
       </div>
       <p className="wavo-black-copy">The luxury supporter tier. Normal Wavo stays normal-priced; Black is for people who want the top membership.</p>
