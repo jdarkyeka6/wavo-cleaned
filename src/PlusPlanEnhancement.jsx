@@ -265,7 +265,7 @@ export default function PlusPlanEnhancement() {
     {planHost && createPortal(
       <article className={`wpp-plan wavo-plus-card ${plus ? 'current' : ''}`}>
         <span className="wavo-plan-badge recommended">Recommended</span>
-        <div className="wpp-plan-title"><span><Sparkles size={18}/></span><div><strong>Plus</strong><small>{plusPrice}</small></div>{plus && <em>Current</em>}</div>
+        <div className="wpp-plan-title"><span><Sparkles size={18}/></span><div><strong>Plus</strong><small>{plusPrice}</small>{!native && !profile?.is_premium && profile && Date.now() < Date.parse('2026-12-27T00:00:00+08:00') && <div style={{color:'#a7f3d0',fontWeight:700,fontSize:13}}>A$7.49 first month · 25% off</div>}</div>{plus && <em>Current</em>}</div>
         <div className="wpp-feature-list">
           {['Everything in Premium', 'AI chat summaries + Ask Wavo', 'Voice-note transcription'].map((feature) => <span key={feature}><Check size={14}/>{feature}</span>)}
         </div>
