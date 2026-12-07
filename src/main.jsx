@@ -1,4 +1,4 @@
-import { StrictMode } from 'react'
+import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import './index.css'
@@ -80,6 +80,18 @@ function isStandaloneWavesHost() {
   return ['wavowaves.lol', 'www.wavowaves.lol'].includes(window.location.hostname)
 }
 
+function ChristmasBanner() {
+  const [active, setActive] = useState(() => Date.now() < Date.parse('2026-12-27T00:00:00+08:00'))
+  useEffect(() => {
+    const timer = setInterval(() => setActive(Date.now() < Date.parse('2026-12-27T00:00:00+08:00')), 1000)
+    return () => clearInterval(timer)
+  }, [])
+  if (isNativeApp || !active) return null
+  return <div role="region" aria-label="Christmas offer" style={{position:'fixed',top:0,left:0,right:0,zIndex:10000,minHeight:26,boxSizing:'border-box',padding:'4px 10px',background:'#174832',color:'#fff',fontSize:12,lineHeight:'18px',textAlign:'center'}}>
+    🎄 <b>Christmas sale: 25% off your first month</b> · New paying customers · Ends 26 Dec · <a href="/profile" style={{color:'#fff',textDecoration:'underline'}}>View plans</a>
+  </div>
+}
+
 function WavoApp() {
   return (
     <>
@@ -126,6 +138,7 @@ createRoot(document.getElementById('root')).render(
       ) : (
       <BrowserRouter>
         <PublicPageMetadata />
+        <ChristmasBanner />
         <CallKitCoordinator />
         {!isNativeApp && <EmployeeWorkTracking />}
         <Routes>
