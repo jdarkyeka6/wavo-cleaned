@@ -32,4 +32,12 @@ end;
 $$;
 revoke all on function public.redeem_wavo_gift(text,uuid,text,integer) from public,anon,authenticated;
 grant execute on function public.redeem_wavo_gift(text,uuid,text,integer) to service_role;
+create table public.wavo_gift_test_attempts (
+buyer_id uuid primary key references auth.users(id),
+stripe_session_id text unique,
+created_at timestamptz not null default now()
+);
+alter table public.wavo_gift_test_attempts enable row level security;
+revoke all on public.wavo_gift_test_attempts from public,anon,authenticated;
+grant select,insert,update on public.wavo_gift_test_attempts to service_role;
 commit;
