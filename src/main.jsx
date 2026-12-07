@@ -17,6 +17,7 @@ import './waves-background-music.js'
 import AccountDeletion from './AccountDeletion.jsx'
 import AccountRecoveryEnhancement from './AccountRecoveryEnhancement.jsx'
 import App from './App.jsx'
+import GiftWavo from './GiftWavo.jsx'
 import PublicPageMetadata from './PublicPageMetadata.jsx'
 import AdminRoute from './AdminRoute.jsx'
 import BlackPlanEnhancement from './BlackPlanEnhancement.jsx'
@@ -88,7 +89,7 @@ function ChristmasBanner() {
   }, [])
   if (isNativeApp || !active) return null
   return <div role="region" aria-label="Christmas offer" style={{position:'fixed',top:0,left:0,right:0,zIndex:10000,minHeight:26,boxSizing:'border-box',padding:'4px 10px',background:'#174832',color:'#fff',fontSize:12,lineHeight:'18px',textAlign:'center'}}>
-    🎄 <b>Christmas sale: 25% off your first month</b> · New paying customers · Ends 26 Dec · <a href="/profile" style={{color:'#fff',textDecoration:'underline'}}>View plans</a>
+    🎄 <b>Christmas sale: 25% off your first month</b> · New paying customers · Ends 26 Dec · <a href="/profile" style={{color:'#fff',textDecoration:'underline'}}>View plans</a> · <a href="/gift" style={{color:'#fff',textDecoration:'underline'}}>Gift Wavo</a>
   </div>
 }
 
@@ -144,6 +145,7 @@ createRoot(document.getElementById('root')).render(
         <Routes>
           <Route path="/waves" element={<VideoWavesPage />} />
           <Route path="/waves/video" element={<VideoWavesPage />} />
+          {!isNativeApp && <Route path="/gift" element={<GiftWavo />} />}
           <Route path="/support" element={<SupportPage />} />
           <Route path="/admin" element={<AdminRoute />} />
           <Route path="*" element={<WavoApp />} />
