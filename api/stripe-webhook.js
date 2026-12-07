@@ -86,6 +86,7 @@ export default async function handler(req, res) {
     switch (event.type) {
       case "checkout.session.completed": {
         const s = event.data.object;
+        if (s.mode !== 'subscription' || !s.subscription) break;
         const sub = await stripe.subscriptions.retrieve(s.subscription);
         await setPremium(s.client_reference_id, true, periodEnd(sub), sub.metadata?.plan, sub.metadata?.tier);
         break;
