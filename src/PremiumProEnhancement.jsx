@@ -120,9 +120,9 @@ async function resolveConversation(userId) {
   return null
 }
 
-function PlanCard({ name, price, current, included, accent, features, onBuy, busy, button }) {
+function PlanCard({ name, price, salePrice, current, included, accent, features, onBuy, busy, button }) {
   return <article className={`wpp-plan ${accent ? 'pro' : ''} ${current ? 'current' : ''}`}>
-    <div className="wpp-plan-title"><span>{accent ? <Zap size={18}/> : <Gem size={18}/>}</span><div><strong>{name}</strong><small>{price}</small></div>{current && <em>Current</em>}</div>
+    <div className="wpp-plan-title"><span>{accent ? <Zap size={18}/> : <Gem size={18}/>}</span><div><strong>{name}</strong><small>{price}</small>{salePrice && <div style={{color:'#a7f3d0',fontWeight:700,fontSize:13}}>{salePrice} first month · 25% off</div>}</div>{current && <em>Current</em>}</div>
     <div className="wpp-feature-list">{features.map((feature) => <span key={feature}><Check size={14}/>{feature}</span>)}</div>
     {!current && (included ? <div className="wpp-plan-included">{included}</div> : <button type="button" disabled={busy} onClick={onBuy}>{busy ? 'Opening…' : button}</button>)}
   </article>
@@ -137,7 +137,8 @@ function ProfileStudio({ userId, profile, tier, settings, setSettings, folders, 
   const pro = tier === 'pro'
   const native = isNativeIOS()
   const premiumPrice = monthlyPrice(products, APPLE_PRODUCTS.premium, 'A$4.99/month', native, storeError)
-  const proPrice = monthlyPrice(products, APPLE_PRODUCTS.pro, 'A$14.99/month', native, storeError)
+  const proPrice = monthlyPrice(products, APPLE_PRODUCTS.pro, 'A$19.99/month', native, storeError)
+  const christmas = !Capacitor.isNativePlatform() && !paid && Date.now() < Date.parse('2026-12-27T00:00:00+08:00')
   const planName = pro ? 'Wavo Pro' : plus ? 'Wavo Plus' : tier === 'premium' ? 'Wavo Premium' : 'Make Wavo yours'
 
   async function buy(wanted) {
@@ -214,17 +215,9 @@ function ProfileStudio({ userId, profile, tier, settings, setSettings, folders, 
     <header className="wpp-hero"><div className="wpp-gem"><Crown/></div><div><span>WAVO PAID</span><h2>{planName}</h2><p>Customise everything, move faster, and unlock serious power tools.</p></div></header>
     {notice && <button className="wpp-notice" type="button" onClick={() => setNotice('')}>{notice}</button>}
 
-    {!native && !Capacitor.isNativePlatform() && !paid && Date.now() < Date.parse('2026-12-27T00:00:00+08:00') && <aside role="note" style={{margin:'16px 0',padding:'18px',border:'1px solid #438b68',borderRadius:16,background:'linear-gradient(110deg,#173b30,#39232d)',color:'#fff'}}>
-      <strong style={{fontSize:20}}>🎄 Christmas sale · 25% off your first month</strong>
-      <p style={{margin:'8px 0'}}>First-time paying customers only. Ends 26 December at 11:59 pm AWST. Use <b>XMAS2026</b> at web checkout if the offer is not already applied.</p>
-      <div style={{display:'flex',flexWrap:'wrap',gap:'10px 22px'}}>
-        {[[ 'Premium',499 ],['Plus',999],['Pro',1999],['Black',9999]].map(([name,cents]) => <span key={name}><b>{name}</b> <del style={{opacity:.7}}>A${(cents/100).toFixed(2)}</del> <strong style={{color:'#a7f3d0'}}>A${((cents-Math.round(cents*.25))/100).toFixed(2)}</strong></span>)}
-      </div>
-      <small style={{display:'block',marginTop:8}}>First month only. Regular monthly prices below apply from month two. Eligibility is confirmed at checkout.</small>
-    </aside>}
     <div className="wpp-plans">
-      <PlanCard name="Premium" price={premiumPrice} current={tier === 'premium'} included={plus ? 'Included with Plus' : pro ? 'Included with Pro' : ''} busy={busy === 'premium'} onBuy={() => buy('premium')} button="Get Premium" features={['Profile Studio + chat themes', 'Message effects + animated reactions', 'Folders + advanced search', 'Recurring messages + streak protection', 'Wavo Labs']} />
-      <PlanCard name="Pro" price={proPrice} current={pro} accent busy={busy === 'pro'} onBuy={() => buy('pro')} button={paid ? 'Upgrade to Pro' : 'Get Pro'} features={['Everything in Premium', 'AI chat summaries + Ask Wavo', 'Voice-note transcription', 'Space analytics + roles', 'Scheduled Space announcements']} />
+      <PlanCard name="Premium" price={premiumPrice} salePrice={christmas ? "A$3.74" : null} current={tier === 'premium'} included={plus ? 'Included with Plus' : pro ? 'Included with Pro' : ''} busy={busy === 'premium'} onBuy={() => buy('premium')} button="Get Premium" features={['Profile Studio + chat themes', 'Message effects + animated reactions', 'Folders + advanced search', 'Recurring messages + streak protection', 'Wavo Labs']} />
+      <PlanCard name="Pro" price={proPrice} salePrice={christmas ? "A$14.99" : null} current={pro} accent busy={busy === 'pro'} onBuy={() => buy('pro')} button={paid ? 'Upgrade to Pro' : 'Get Pro'} features={['Everything in Premium', 'AI chat summaries + Ask Wavo', 'Voice-note transcription', 'Space analytics + roles', 'Scheduled Space announcements']} />
     </div>
 
     {native && <div className="wpp-purchase-links"><button disabled={busy === 'restore'} onClick={restore}><RotateCcw size={14}/> Restore Purchases</button>{storeError && <button disabled={busy === 'store'} onClick={retryStore}><RotateCcw size={14}/> {busy === 'store' ? 'Retrying…' : 'Retry App Store'}</button>}{paid && <button onClick={() => manageAppleSubscription()}><Layers3 size={14}/> Manage Subscription</button>}</div>}
