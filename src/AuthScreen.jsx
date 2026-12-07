@@ -19,9 +19,11 @@ function friendlyAuthError(error, signup) {
   if (message.includes("invalid login")) return "Incorrect username or password.";
   if (message.includes("already registered") || message.includes("already exists")) return "That account already exists. Try logging in.";
   if (message.includes("password") && message.includes("weak")) return "Choose a stronger password.";
-  if (signup && (message.includes("database error") || message.includes("duplicate key") || message.includes("unique"))) {
-    return "That username might already be taken. Try a different username.";
-  }
+  if (signup && message.includes("invalid_signup_birth_date")) return "Enter a valid date of birth. Wavo registration starts at age 8.";
+  if (signup && message.includes("guardian_acknowledgement_required")) return "Parent or guardian acknowledgement is required.";
+  if (signup && (message.includes("duplicate key") || message.includes("unique constraint"))) return "An account with those details may already exist.";
+  if (signup && message.includes("database error")) return "Account creation failed. Check your date of birth and other details, then try again. If this continues, contact Wavo support.";
+
   if (message.includes("rate limit")) return "Too many attempts. Try again later.";
   return "Something went wrong. Please try again.";
 }
@@ -68,7 +70,8 @@ export default function AuthScreen({ onReady }) {
       setBusy(true);
       try {
         // All existing username-only accounts retain their @wavo.app auth identity.
-        const email = identifier.includes("@") ? identifier : `${identifier}@wavo.app`;
+        const testIdentifier = /^\+test_([a-z0-9_]{3,24})$/i.exec(identifier);
+        const email = identifier.includes("@") ? identifier : `${testIdentifier ? testIdentifier[1] : identifier}@wavo.app`;
         const { data, error } = await supabase.auth.signInWithPassword({ email, password: loginPassword });
         if (error) throw error;
         onReady?.(data.session);
