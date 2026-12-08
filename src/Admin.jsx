@@ -31,6 +31,7 @@ export default function Admin({ me, onBack }) {
   const [flags, setFlags] = useState([]);
   const [strikes, setStrikes] = useState([]);
   const [userSearch, setUserSearch] = useState("");
+  const [userSort, setUserSort] = useState("joined_desc");
 
   const [viewerId, setViewerId] = useState("");
   const [viewerMessages, setViewerMessages] = useState([]);
@@ -361,9 +362,33 @@ export default function Admin({ me, onBack }) {
 
   const openFlags = flags.filter((f) => !f.resolved);
   const bannedCount = users.filter(isBanned).length;
+  const compareNames = (a, b) => (a.username || "").localeCompare(b.username || "", undefined, { sensitivity: "base", numeric: true });
+  const compareDates = (a, b, key, descending) => {
+    const left = a[key] ? Date.parse(a[key]) : NaN;
+    const right = b[key] ? Date.parse(b[key]) : NaN;
+    if (!Number.isFinite(left)) return Number.isFinite(right) ? 1 : 0;
+    if (!Number.isFinite(right)) return -1;
+    return descending ? right - left : left - right;
+  };
+  const accountTier = u => String(u.tier || (u.is_premium ? "premium" : "free")).toLowerCase();
   const filteredUsers = users.filter((u) =>
-    u.username?.toLowerCase().includes(userSearch.toLowerCase())
-  );
+    (u.username || "").toLowerCase().includes(userSearch.trim().toLowerCase())
+  ).sort((a, b) => {
+    let order = 0;
+    switch (userSort) {
+      case "joined_asc": order = compareDates(a, b, "created_at", false); break;
+      case "username_asc": order = compareNames(a, b); break;
+      case "username_desc": order = compareNames(b, a); break;
+      case "status_banned": order = Number(Boolean(isBanned(b))) - Number(Boolean(isBanned(a))); break;
+      case "status_active": order = Number(Boolean(isBanned(a))) - Number(Boolean(isBanned(b))); break;
+      case "tier_asc": order = accountTier(a).localeCompare(accountTier(b)); break;
+      case "tier_desc": order = accountTier(b).localeCompare(accountTier(a)); break;
+      case "active_desc": order = compareDates(a, b, "last_active", true); break;
+      case "active_asc": order = compareDates(a, b, "last_active", false); break;
+      default: order = compareDates(a, b, "created_at", true);
+    }
+    return order || compareNames(a, b) || String(a.id).localeCompare(String(b.id));
+  });
   const fmt = (ts) => new Date(ts).toLocaleString();
 
   function modActions(userId) {
@@ -561,7 +586,26 @@ export default function Admin({ me, onBack }) {
                 placeholder="Search users…"
               />
             </div>
+            <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,flexWrap:"wrap",margin:"12px 0"}}>
+              <label style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap"}}>
+                <span>Sort by</span>
+                <select value={userSort} onChange={e=>setUserSort(e.target.value)} className="ban-select" style={{minWidth:180,padding:"8px 12px",fontSize:14}} aria-label="Sort users">
+                  <option value="joined_desc">Date joined: newest first</option>
+                  <option value="joined_asc">Date joined: oldest first</option>
+                  <option value="username_asc">Username: A–Z</option>
+                  <option value="username_desc">Username: Z–A</option>
+                  <option value="status_banned">Account status: banned first</option>
+                  <option value="status_active">Account status: not banned first</option>
+                  <option value="tier_asc">Subscription tier: A–Z</option>
+                  <option value="tier_desc">Subscription tier: Z–A</option>
+                  <option value="active_desc">Last active: most recent</option>
+                  <option value="active_asc">Last active: oldest first</option>
+                </select>
+              </label>
+              <span role="status">{filteredUsers.length} of {users.length} accounts</span>
+            </div>
             <div className="admin-table">
+              {filteredUsers.length===0&&<div className="admin-empty">No matching users.</div>}
               {filteredUsers.map((u) => (
                 <div key={u.id} className={`admin-row ${isBanned(u) ? "is-banned" : ""}`}>
                   <div className="admin-avatar">{(u.username?.[0] || "?").toUpperCase()}</div>
@@ -575,7 +619,8 @@ export default function Admin({ me, onBack }) {
                       {isBanned(u) && <span className="role-tag ban">banned</span>}
                     </strong>
                     <span>
-                      {msgCountByUser[u.id] || 0} msgs · joined {fmt(u.created_at)}
+                      {msgCountByUser[u.id] || 0} msgs (loaded sample) · joined {fmt(u.created_at)}
+                      {" · "}{accountTier(u)}{(userSort==="active_desc"||userSort==="active_asc")&&(" · last active "+(u.last_active?fmt(u.last_active):"unknown"))}
                       {banText(u) ? ` · ${banText(u)}` : ""}
                     </span>
                     {(u.first_name || u.last_name || u.email || u.age || u.birthday) && (
