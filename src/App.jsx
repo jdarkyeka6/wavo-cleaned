@@ -325,6 +325,15 @@ function WavoWrapped({userId,announce=false}) {
   const [board,setBoard]=useState(null);
   const [boardBusy,setBoardBusy]=useState(false);
   const [boardError,setBoardError]=useState("");
+  const [invitationDismissed,setInvitationDismissed]=useState(false);
+  const inviteRef=useRef(null);
+  const showInvitation=announce&&!open&&!invitationDismissed&&board?.status==="ready"&&board?.choice==null&&board?.mine?.length>0;
+  useEffect(()=>{
+    if(!showInvitation)return;
+    const dialog=inviteRef.current;
+    if(dialog&&!dialog.open)dialog.showModal();
+    return ()=>{if(dialog?.open)dialog.close();};
+  },[showInvitation]);
   useEffect(()=>{
     if(!userId||(!open&&!announce))return;
     let active=true;
@@ -437,7 +446,11 @@ function WavoWrapped({userId,announce=false}) {
     <button ref={triggerRef} className="wx-wrap-launch" type="button" aria-haspopup="dialog" onClick={()=>setOpen(true)}>
       <span><span style={{display:"block",fontSize:11,letterSpacing:2,fontWeight:800,color:"#a4eaf0"}}>2026 / WAVOX</span><strong style={{display:"block",fontSize:25,letterSpacing:-1,margin:"6px 0"}}>Your Year in Waves</strong><span style={{fontSize:13}}>Your year. Your people. Your story. →</span></span><svg aria-hidden="true" width="82" height="52" viewBox="0 0 82 52" fill="none" stroke="#a4eaf0" strokeWidth="2.5" strokeLinecap="round">{[0,1,2].map(i=><path key={i} d={`M 4 ${13+i*12} C 22 ${-3+i*12}, 54 ${29+i*12}, 78 ${9+i*12}`}/>)}</svg>
     </button>
-    {announce&&!open&&board?.choice==null&&consentPrompt}
+    {showInvitation&&<dialog ref={inviteRef} aria-label="WavoX leaderboard invitation" onCancel={e=>{e.preventDefault();setInvitationDismissed(true);}} style={{width:"min(92vw,480px)",maxHeight:"85dvh",overflow:"auto",padding:16,border:"1px solid #87cbd966",borderRadius:18,background:"#19343c",color:"#fff",boxSizing:"border-box"}}>
+      {consentPrompt}
+      <button type="button" className="wx-wrap-btn secondary" disabled={boardBusy} onClick={()=>setInvitationDismissed(true)}>Not now</button>
+    </dialog>}
+    {announce&&!open&&invitationDismissed&&board?.choice==null&&consentPrompt}
     {open&&<dialog ref={dialogRef} className="wx-wrap-dialog" aria-label="Your WavoX Year in Waves" onCancel={e=>{e.preventDefault();close();}} onKeyDown={e=>{if(e.target?.tagName==="BUTTON")return;if(e.key==="ArrowRight"){e.preventDefault();go(1);}if(e.key==="ArrowLeft"){e.preventDefault();go(-1);}}}>
       <div className="wx-wrap-stage" style={{background:card?.bg||"#102737","--wx-accent":card?.accent||"#7de2ed"}}>
         <svg aria-hidden="true" className="wx-wrap-orbit" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice" fill="none" stroke="currentColor" strokeWidth="1.5">{Array.from({length:8},(_,i)=><path key={i} d={`M -120 ${560+i*35} C 280 ${200+i*35}, 720 ${990+i*35}, 1320 ${360+i*35}`}/>)}</svg>
