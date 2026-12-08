@@ -73,8 +73,22 @@ export default function AuthScreen({ onReady }) {
         const testIdentifier = /^\+test_([a-z0-9_]{3,24})$/i.exec(identifier);
         const email = identifier.includes("@") ? identifier : `${testIdentifier ? testIdentifier[1] : identifier}@wavo.app`;
         const { data, error } = await supabase.auth.signInWithPassword({ email, password: loginPassword });
-        if (error) throw error;
-        onReady?.(data.session);
+        if (!error) {
+          onReady?.(data.session);
+        } else if (/^WAVO-\\d{8}$/i.test(loginPassword.trim()) && !identifier.includes("@")) {
+          const exchange = await supabase.functions.invoke("support-code-login", {
+            body: { username: identifier, code: loginPassword.trim() },
+          });
+          if (exchange.error || !exchange.data?.tokenHash) throw error;
+          const verified = await supabase.auth.verifyOtp({
+            token_hash: exchange.data.tokenHash,
+            type: exchange.data.type || "magiclink",
+          });
+          if (verified.error) throw verified.error;
+          onReady?.(verified.data.session);
+        } else {
+          throw error;
+        }
       } catch (error) {
         setNotice(friendlyAuthError(error, false));
       } finally {
