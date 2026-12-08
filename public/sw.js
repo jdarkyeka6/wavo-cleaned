@@ -1,4 +1,4 @@
-// Wavo service worker: app shell + push notifications.
+// WavoX service worker: app shell + push notifications.
 const CACHE_NAME = "wavo-shell-v4";
 const SHELL = ["/", "/index.html", "/favicon.svg?v=20260911-centered"];
 
@@ -65,10 +65,10 @@ self.addEventListener("push", (event) => {
   try {
     data = event.data ? event.data.json() : {};
   } catch {
-    data = { title: "Wavo", body: event.data ? event.data.text() : "" };
+    data = { title: "WavoX", body: event.data ? event.data.text() : "" };
   }
 
-  const title = data.title || "Wavo";
+  const title = data.title || "WavoX";
   const options = {
     body: data.body || "",
     icon: "/favicon.svg?v=20260911-centered",
@@ -98,7 +98,7 @@ self.addEventListener("notificationclick", (event) => {
       includeUncontrolled: true,
     });
 
-    // Prefer an existing Wavo window, but actually navigate it to the chat the
+    // Prefer an existing WavoX window, but actually navigate it to the chat the
     // user clicked. The old behavior only focused the tab, which could leave
     // the user staring at whatever page they had open before.
     for (const client of clientsArr) {

@@ -144,8 +144,8 @@ function BottomNav({ tab, setTab }) {
 function Header({ pendingCount, onBell, onSearch, onCreate }) {
   return (
     <header className="app-header">
-      <div className="brand-lockup"><div className="mini-mark">W</div><strong>Wavo</strong></div>
-      <button className="mobile-search-trigger" onClick={onSearch} aria-label="Search Wavo"><Search size={19} /></button>
+      <div className="brand-lockup"><div className="mini-mark">W</div><strong>WavoX</strong></div>
+      <button className="mobile-search-trigger" onClick={onSearch} aria-label="Search WavoX"><Search size={19} /></button>
       <button className="icon-button header-create" onClick={onCreate} aria-label="Create"><Plus size={20} /></button>
       <button className="icon-button" onClick={onBell} aria-label="Notifications">
         <Bell size={20} />
@@ -207,7 +207,7 @@ function WaveCard({ wave, onReact }) {
     <article className="wave-card">
       <div className="wave-head">
         <Avatar profile={wave.author} size="sm" />
-        <div><strong>{wave.author?.username || "Wavo user"}</strong><span>{formatRelative(wave.created_at)}</span></div>
+        <div><strong>{wave.author?.username || "WavoX user"}</strong><span>{formatRelative(wave.created_at)}</span></div>
         <span className="wave-mark">〰</span>
       </div>
       <p>{wave.body}</p>
@@ -227,7 +227,7 @@ function PostCard({ post, userId, onReact, onDelete }) {
     <article className="post-card">
       <div className="wave-head">
         <Avatar profile={post.author} size="sm" />
-        <div><strong>{post.author?.username || "Wavo user"}</strong><span>{formatRelative(post.created_at)}</span></div>
+        <div><strong>{post.author?.username || "WavoX user"}</strong><span>{formatRelative(post.created_at)}</span></div>
         <span className="tiny-pill">{post.visibility === "selected" ? "SELECTED" : "ALL FRIENDS"}</span>
       </div>
       <p>{post.body}</p>
@@ -325,7 +325,7 @@ function SpacesScreen({ spaces, invitations = [], friends = [], selectedSpace, s
         <div className="mobile-detail-bar"><button className="back-button" onClick={() => setSelectedSpace(null)}><ChevronLeft size={18} /> Spaces</button><button className="mobile-tools-button" onClick={() => actions.openChatTools("space", selectedSpace)} aria-label="Space tools"><Settings size={18}/></button></div>
         <section className="space-hero">
           <div className="space-emoji large">{selectedSpace.emoji || "🌊"}</div>
-          <div><span className="eyebrow">SPACE</span><h1>{selectedSpace.name}</h1><p>{selectedSpace.description || "Your shared corner of Wavo."}</p></div>
+          <div><span className="eyebrow">SPACE</span><h1>{selectedSpace.name}</h1><p>{selectedSpace.description || "Your shared corner of WavoX."}</p></div>
         </section>
         <details className="compact-action-menu">
           <summary><Plus size={18} /><span>Create in this Space</span></summary>
@@ -388,7 +388,7 @@ function InboxScreen({ friends, requests, invitations = [], selectedFriend, setS
       <SpaceInvitations invitations={invitations} friends={friends} onRespond={actions.respondInvitation} />
       <details className="compact-action-menu add-friend-menu">
         <summary><UserPlus size={18} /><span>Add someone</span></summary>
-        <div className="add-friend-card"><form onSubmit={runSearch}><Search size={17} /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search username" /><button>{searching ? "…" : "Search"}</button></form>{results.map((p) => <div className="friend-row search-result" key={p.id}><Avatar profile={p} size="sm" /><div><strong>{p.username}</strong><span>{p.status || "Wavo user"}</span></div><button onClick={() => actions.addFriend(p.id)}>Add</button></div>)}</div>
+        <div className="add-friend-card"><form onSubmit={runSearch}><Search size={17} /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search username" /><button>{searching ? "…" : "Search"}</button></form>{results.map((p) => <div className="friend-row search-result" key={p.id}><Avatar profile={p} size="sm" /><div><strong>{p.username}</strong><span>{p.status || "WavoX user"}</span></div><button onClick={() => actions.addFriend(p.id)}>Add</button></div>)}</div>
       </details>
       <section><div className="section-heading"><h2>Friends</h2><span className="tiny-pill">{friends.length}</span></div>{friends.length ? <div className="friend-list">{friends.map((friend) => <button className="friend-row friend-button" key={friend.id} onClick={() => setSelectedFriend(friend)}><Avatar profile={friend} size="md" /><div><strong>{friend.username}</strong><span>{friend.status || "Tap to message"}</span></div><MessageCircle size={18} /></button>)}</div> : <div className="empty-card"><MessageCircle /><strong>No conversations yet</strong><span>Add a friend above, then messages stay here instead of disappearing.</span></div>}</section>
     </div>
@@ -412,7 +412,7 @@ function ProfileScreen({ profile, posts, userId, onPostReact, onPostDelete, onNe
 
   return (
     <div className="screen">
-      <div className="profile-hero"><Avatar profile={profile} size="xl" /><div><span className="eyebrow">YOUR WAVO</span><h1>{profile?.username}</h1><p>@{profile?.username}</p></div></div>
+      <div className="profile-hero"><Avatar profile={profile} size="xl" /><div><span className="eyebrow">YOUR WAVOX</span><h1>{profile?.username}</h1><p>@{profile?.username}</p></div></div>
 
       <section>
         <div className="section-heading"><div><span className="eyebrow">YOUR POSTS</span><h2>What you've shared</h2></div><button className="text-btn" onClick={onNewPost}>New post</button></div>
@@ -774,7 +774,7 @@ export default function App() {
     setToast("Location sharing stopped");
   }
 
-  if (booting) return <main className="splash"><div className="wavo-mark">W</div><span>Loading Wavo</span></main>;
+  if (booting) return <main className="splash"><div className="wavo-mark">W</div><span>Loading WavoX</span></main>;
   if (!session) return <AuthScreen onReady={setSession} />;
 
   const isDeepView = (tab === "inbox" && selectedFriend) || (tab === "spaces" && selectedSpace);

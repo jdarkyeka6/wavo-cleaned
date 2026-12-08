@@ -7,7 +7,7 @@ import { CalendarDays, Gamepad2, MessageSquare, MapPin } from "lucide-react";
  * The job of this page is narrow: someone's mate has just sent them a link.
  * They have iMessage. They have Snapchat. Why make an account here?
  *
- * The honest answer — and the thing people actually use Wavo for — is that
+ * The honest answer — and the thing people actually use WavoX for — is that
  * a group chat can't decide anything. So the hero doesn't describe that,
  * it performs it: the chat piles up, then a plan lands and settles it.
  */
@@ -123,7 +123,7 @@ export default function Landing({ onGetStarted, onLogin }) {
             aria-hidden="true"
             style={{ width: 34, height: 34, flex: "0 0 34px" }}
           />
-          <span>Wavo</span>
+          <span>WavoX</span>
         </div>
         <div className="landing-nav-actions">
           <button className="link-btn" onClick={onLogin}>
@@ -144,11 +144,11 @@ export default function Landing({ onGetStarted, onLogin }) {
             <br />
             make a plan.
             <br />
-            <span className="landing-h1-accent">Wavo can.</span>
+            <span className="landing-h1-accent">WavoX can.</span>
           </h1>
 
           <p className="landing-sub">
-            Forty messages and nobody knows whose house it's at. Wavo turns
+            Forty messages and nobody knows whose house it's at. WavoX turns
             that into one card: who's coming, when, where.
           </p>
 
@@ -195,7 +195,7 @@ export default function Landing({ onGetStarted, onLogin }) {
       </section>
 
       <footer className="landing-foot">
-        <span>Wavo</span>
+        <span>WavoX</span>
         <nav className="landing-foot-links">
           <a href="/support">Support</a>
           <a href="/privacy.html">Privacy</a>
