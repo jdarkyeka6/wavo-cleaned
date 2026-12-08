@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   Bell,
   CalendarDays,
@@ -315,7 +316,7 @@ async function loadWrapped(userId, signal) {
 }
 
 
-function WavoWrapped({userId,announce=false}) {
+function WavoWrapped({userId,announce=false,invitationOnly=false}) {
   const [open,setOpen]=useState(false);
   const [attempt,setAttempt]=useState(0);
   const [stats,setStats]=useState(null);
@@ -341,7 +342,7 @@ function WavoWrapped({userId,announce=false}) {
   useEffect(()=>{
     if(!showInvitation)return;
     const dialog=inviteRef.current;
-    if(dialog&&!dialog.open)dialog.showModal();
+    if(dialog&&!dialog.open){try{dialog.showModal();}catch{dialog.setAttribute("open","");}}
     return ()=>{if(dialog?.open)dialog.close();};
   },[showInvitation]);
   useEffect(()=>{
@@ -437,6 +438,7 @@ function WavoWrapped({userId,announce=false}) {
   }
   return <section aria-label="WavoX Year in Waves 2026">
     <style>{`
+      .wx-invite-dialog[open]{display:block!important;position:fixed!important;inset:0!important;margin:auto!important;z-index:2147483647!important}.wx-invite-dialog::backdrop{background:rgba(0,0,0,.66)}
       .wx-wrap-launch{width:100%;display:flex;align-items:center;justify-content:space-between;text-align:left;gap:12px;padding:20px;border:0;border-radius:18px;background:linear-gradient(125deg,#102737,#175166);color:white;cursor:pointer;overflow:hidden;margin:8px 0;box-shadow:0 8px 30px #10273733}
       .wx-wrap-dialog{position:fixed!important;inset:0!important;width:100vw!important;max-width:none!important;height:100dvh!important;max-height:none!important;margin:0!important;border:0!important;padding:0!important;background:#102737;color:#fff;overflow:auto;box-sizing:border-box;z-index:2147483647}
       .wx-wrap-dialog::backdrop{background:#0a1c29}
@@ -455,13 +457,13 @@ function WavoWrapped({userId,announce=false}) {
       @media(max-width:480px){.wx-wrap-summary>div{padding:10px 5px}.wx-wrap-btn{padding:12px 16px}.wx-wrap-big{font-size:clamp(34px,10vw,70px)}}
       @media(prefers-reduced-motion:reduce){.wx-wrap-story{animation:none}}
     `}</style>
-    <button ref={triggerRef} className="wx-wrap-launch" type="button" aria-haspopup="dialog" onClick={()=>setOpen(true)}>
+    {!invitationOnly&&<button ref={triggerRef} className="wx-wrap-launch" type="button" aria-haspopup="dialog" onClick={()=>setOpen(true)}>
       <span><span style={{display:"block",fontSize:11,letterSpacing:2,fontWeight:800,color:"#a4eaf0"}}>2026 / WAVOX</span><strong style={{display:"block",fontSize:25,letterSpacing:-1,margin:"6px 0"}}>Your Year in Waves</strong><span style={{fontSize:13}}>Your year. Your people. Your story. →</span></span><svg aria-hidden="true" width="82" height="52" viewBox="0 0 82 52" fill="none" stroke="#a4eaf0" strokeWidth="2.5" strokeLinecap="round">{[0,1,2].map(i=><path key={i} d={`M 4 ${13+i*12} C 22 ${-3+i*12}, 54 ${29+i*12}, 78 ${9+i*12}`}/>)}</svg>
-    </button>
-    {showInvitation&&<dialog ref={inviteRef} aria-label="WavoX leaderboard invitation" onCancel={e=>{e.preventDefault();setInvitationDismissed(true);}} style={{width:"min(92vw,480px)",maxHeight:"85dvh",overflow:"auto",padding:16,border:"1px solid #87cbd966",borderRadius:18,background:"#19343c",color:"#fff",boxSizing:"border-box"}}>
+    </button>}
+    {showInvitation&&createPortal(<dialog ref={inviteRef} aria-label="WavoX leaderboard invitation" onCancel={e=>{e.preventDefault();setInvitationDismissed(true);}} className="wx-invite-dialog" style={{width:"min(92vw,480px)",maxHeight:"85dvh",overflow:"auto",padding:16,border:"1px solid #87cbd966",borderRadius:18,background:"#19343c",color:"#fff",boxSizing:"border-box"}}>
       {consentPrompt}
       <button type="button" className="wx-wrap-btn secondary" disabled={boardBusy} onClick={()=>setInvitationDismissed(true)}>Not now</button>
-    </dialog>}
+    </dialog>,document.body)}
     {announce&&!open&&invitationDismissed&&invitation?.pending===true&&consentPrompt}
     {announce&&!open&&inviteError&&<p role="status">{inviteError} <button type="button" className="text-btn" onClick={()=>setInviteAttempt(v=>v+1)}>Retry</button></p>}
     {open&&<dialog ref={dialogRef} className="wx-wrap-dialog" aria-label="Your WavoX Year in Waves" onCancel={e=>{e.preventDefault();close();}} onKeyDown={e=>{if(e.target?.tagName==="BUTTON")return;if(e.key==="ArrowRight"){e.preventDefault();go(1);}if(e.key==="ArrowLeft"){e.preventDefault();go(-1);}}}>
@@ -500,7 +502,7 @@ function HomeScreen({ profile, friends, spaces, posts, waves, plans, polls, requ
         </div>
         <span>{spaces.length} Spaces · {upcoming.length} plans</span>
       </section>
-      <WavoWrapped key={userId} userId={userId} announce />
+      <WavoWrapped key={userId} userId={userId} />
       <QuickAccess userId={userId} friends={friends} spaces={spaces} pins={pins || []} onFriend={actions.openFriend} onSpace={actions.openSpace} />
 
       {(requests.length > 0 || needsVote.length > 0) && (
@@ -1031,6 +1033,7 @@ export default function App() {
   return (
     <main className="app-shell">
       <OfflineBanner online={online} queued={getOutbox(userId).length} />
+      <WavoWrapped key={"invite-"+userId} userId={userId} announce invitationOnly />
       {!isDeepView && <Header pendingCount={data.requests.length + (data.invitations || []).length} onBell={() => setTab("inbox")} onSearch={() => setSearchOpen(true)} onCreate={() => actions.openCreate()} />}
       <PullToRefresh onRefresh={refresh}><div className="app-content">
         {tab === "home" && <HomeScreen {...data} userId={userId} actions={actions} />}
