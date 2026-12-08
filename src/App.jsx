@@ -265,7 +265,7 @@ async function wrappedRows(table, fields, userId, start, end, signal) {
 async function loadWrapped(userId, signal) {
   const start = new Date(WRAPPED_YEAR, 0, 1).toISOString();
   const end = new Date(Math.min(Date.now(), new Date(WRAPPED_YEAR + 1, 0, 1).getTime())).toISOString();
-  const [dm, groups, received, calls, posts] = await Promise.allSettled([
+  const [dm, groups, received, calls, posts, rankings] = await Promise.allSettled([
     wrappedRows("messages", "id,created_at,chat_id,receiver_id", userId, start, end, signal),
     wrappedRows("group_messages", "id,created_at,group_id", userId, start, end, signal),
     supabase.from("messages").select("id", {count:"exact",head:true})
@@ -273,6 +273,7 @@ async function loadWrapped(userId, signal) {
       .then(({count,error}) => { if(error) throw error; return count; })
     ,supabase.from("call_sessions").select("id",{count:"exact",head:true}).eq("caller_id",userId).gte("created_at",start).lt("created_at",end).abortSignal(signal).then(({count,error})=>{if(error)throw error;return count;})
     ,supabase.from("posts").select("id",{count:"exact",head:true}).eq("author_id",userId).gte("created_at",start).lt("created_at",end).abortSignal(signal).then(({count,error})=>{if(error)throw error;return count;})
+    ,supabase.rpc("wavox_wrapped_percentiles_2026").abortSignal(signal).then(({data,error})=>{if(error)throw error;return data;})
   ]);
   if (signal.aborted) throw new Error("Cancelled");
   const direct = dm.status === "fulfilled" ? dm.value : null;
@@ -308,7 +309,8 @@ async function loadWrapped(userId, signal) {
     complete: direct !== null && spaces !== null,
     total: rows.length, active: days.size, best, longest, months, hours,
     topName, topCount:topPerson?.[1]||0, spaceCount:spaces?new Set(spaces.map(r=>r.group_id).filter(Boolean)).size:null,
-    calls:calls.status==="fulfilled"?calls.value:null, posts:posts.status==="fulfilled"?posts.value:null
+    calls:calls.status==="fulfilled"?calls.value:null, posts:posts.status==="fulfilled"?posts.value:null,
+    rankings:rankings.status==="fulfilled"?rankings.value:null
   };
 }
 
@@ -343,22 +345,27 @@ function WavoWrapped({userId}) {
   const month=stats?stats.months.indexOf(Math.max(...stats.months)):0;
   const monthName=new Date(2026,month,1).toLocaleString(undefined,{month:"long"});
   const archetype=!complete?"The Unwritten Story":!stats.total?"The Fresh Start":stats.hours.slice(22).concat(stats.hours.slice(0,5)).reduce((a,b)=>a+b,0)>stats.total*.4?"The Night Owl":stats.longest>=14?"The Streak Keeper":stats.chats>=10?"The Connector":stats.spaces>stats.direct?"The Space Captain":"The Wave Maker";
+  const ranks=stats?.rankings?.status==="ready"?stats.rankings:null;
+  const rankMetrics=[["Messages sent",ranks?.messages_top_pct],["Active days",ranks?.active_days_top_pct],["Messaging streak",ranks?.streak_top_pct]].filter(([,pct])=>Number.isInteger(pct)&&pct>=5&&pct<=100);
+  const bestRank=[...rankMetrics].sort((a,b)=>a[1]-b[1])[0];
+  const rankText=pct=>Number.isInteger(pct)&&pct>=5&&pct<=100?"Top "+pct+"% of eligible active users":null;
   const cards=stats?[
     {k:"01 / THE INTRO",v:"2026",h:"Every message made a wave.",d:"A year of conversations, connections and moments. This is your WavoX story.",bg:"#180c42",accent:"#b8ff60",motif:"✳"},
-    {k:"02 / THE NUMBERS",v:total,h:"Messages sent.",d:complete?(stats.total===0?"Your story is just getting started.":"All the little moments added up."):"Some of your history could not be loaded.",extra:"Direct messages: "+fmt(stats.direct)+"  ·  Spaces: "+fmt(stats.spaces),bg:"#4220a2",accent:"#e1ff68",motif:"↗"},
+    {k:"02 / THE NUMBERS",v:total,h:"Messages sent.",d:complete?(stats.total===0?"Your story is just getting started.":"All the little moments added up."):"Some of your history could not be loaded.",extra:"Direct messages: "+fmt(stats.direct)+"  ·  Spaces: "+fmt(stats.spaces),rank:rankText(ranks?.messages_top_pct),bg:"#4220a2",accent:"#e1ff68",motif:"↗"},
     {k:"03 / THE CONNECTIONS",v:fmt(stats.chats),h:"Different direct chats.",d:"You sent messages across your circle.",extra:fmt(stats.received)+" DMs received  ·  "+fmt(stats.spaceCount)+" Spaces you messaged",bg:"#083c45",accent:"#6affd5",motif:"◎"},
     {k:"04 / YOUR MOST-MESSAGED",v:stats.direct===null?"Unavailable":stats.topCount?stats.topName?"@"+stats.topName:"Your top chat":"No DMs yet",h:stats.topCount?fmt(stats.topCount)+" messages sent to them.":"Your most-messaged person.",d:"Based on the direct messages you sent. This name stays out of your share card.",bg:"#53174d",accent:"#ffbce0",motif:"♡"},
-    {k:"05 / THE STREAK",v:complete?fmt(stats.longest):"Unavailable",h:"Days in a row.",d:complete?fmt(stats.active)+" different days with a message sent.":"Not enough complete history.",extra:complete&&stats.active?fmt(Math.round(stats.total/stats.active))+" messages per active day on average":"",bg:"#54250b",accent:"#ffd05b",motif:"⚡"},
+    {k:"05 / THE STREAK",v:complete?fmt(stats.longest):"Unavailable",h:"Days in a row.",d:complete?fmt(stats.active)+" different days with a message sent.":"Not enough complete history.",extra:complete&&stats.active?fmt(Math.round(stats.total/stats.active))+" messages per active day on average":"",rank:rankText(ranks?.streak_top_pct),bg:"#54250b",accent:"#ffd05b",motif:"⚡"},
     {k:"06 / PEAK HOURS",v:complete&&stats.total?time:complete?"No activity":"Unavailable",h:"Your busiest hour of the day.",d:complete&&stats.total?"You sent "+fmt(stats.hours[hour])+" messages during this hour across the year.":"No complete activity to show.",extra:complete&&stats.best?"Busiest date: "+new Date(stats.best[0]+"T12:00:00").toLocaleDateString(undefined,{month:"long",day:"numeric"})+" · "+fmt(stats.best[1])+" messages":"",bg:"#142249",accent:"#b9cbff",motif:"◷"},
     {k:"07 / THE TIMELINE",v:complete&&stats.total?monthName:complete?"No activity":"Unavailable",h:"Your biggest month.",d:"Your messaging rhythm, from January to December.",chart:complete,bg:"#371b62",accent:"#ff9ae2",motif:"▥"},
     {k:"08 / BEYOND THE CHAT",v:fmt(stats.calls),h:"Direct calls you started.",d:"Some conversations needed more than a text.",extra:fmt(stats.posts)+" posts shared",bg:"#00444e",accent:"#77e8ff",motif:"◉"},
-    {k:"09 / YOUR WAVOX TYPE",v:archetype,h:"Your messaging personality.",d:!complete?"A complete recap is needed to determine your type.": "A playful title inspired by your activity, not a real personality assessment.",bg:"#481d78",accent:"#f4c6ff",motif:"✷"},
-    {k:"10 / THE FINALE",v:"That's a wrap.",h:"Your 2026, in one card.",d:"Keep the memories. Share the numbers, if you want.",summary:true,bg:"#121b31",accent:"#caff64",motif:"✳"}
+    {k:"09 / THE RANKINGS",v:bestRank?"Top "+bestRank[1]+"%":"Not ranked yet",h:bestRank?"Your strongest ranking: "+bestRank[0].toLowerCase()+".":"Your place in the WavoX community.",d:bestRank?"Compared with eligible users who sent at least one message this year.":"Rankings require at least 20 eligible active accounts and your own messaging activity.",ranking:true,bg:"#283b15",accent:"#e4ff83",motif:"✦"},
+    {k:"10 / YOUR WAVOX TYPE",v:archetype,h:"Your messaging personality.",d:!complete?"A complete recap is needed to determine your type.": "A playful title inspired by your activity, not a real personality assessment.",bg:"#481d78",accent:"#f4c6ff",motif:"✷"},
+    {k:"11 / THE FINALE",v:"That's a wrap.",h:"Your 2026, in one card.",d:"Keep the memories. Share the numbers, if you want.",summary:true,bg:"#121b31",accent:"#caff64",motif:"✳"}
   ]:[];
   const card=cards[slide];
   const close=()=>{setOpen(false);triggerRef.current?.focus();};
   const go=delta=>{setSlide(i=>Math.max(0,Math.min(cards.length-1,i+delta)));setShareStatus("");};
-  const shareText=()=>["My WavoX Wrapped 2026",archetype,complete?fmt(stats.total)+" messages sent":null,stats.chats!==null?fmt(stats.chats)+" direct chats":null,complete?fmt(stats.longest)+"-day longest streak":null,"wavo.lol"].filter(Boolean).join("\n");
+  const shareText=()=>["My WavoX Wrapped 2026",archetype,complete?fmt(stats.total)+" messages sent":null,stats.chats!==null?fmt(stats.chats)+" direct chats":null,complete?fmt(stats.longest)+"-day longest streak":null,bestRank&&bestRank[1]<100?"Top "+bestRank[1]+"% for "+bestRank[0].toLowerCase()+" among eligible active WavoX users":null,"wavo.lol"].filter(Boolean).join("\n");
   async function share(){
     try{
       if(navigator.share){await navigator.share({title:"WavoX Wrapped 2026",text:shareText()});setShareStatus("Shared");}
@@ -375,7 +382,8 @@ function WavoWrapped({userId}) {
       ctx.fillStyle="#fff";ctx.font="bold 53px sans-serif";ctx.fillText(archetype,76,440,928);
       const vals=[[complete?fmt(stats.total):"Unavailable","MESSAGES SENT"],[fmt(stats.chats),"DIRECT CHATS"],[complete?fmt(stats.longest):"Unavailable","DAY STREAK"]];
       vals.forEach(([value,label],i)=>{let y=570+i*205;ctx.fillStyle="#caff64";ctx.font="bold 82px sans-serif";ctx.fillText(value,76,y,928);ctx.fillStyle="#fff";ctx.font="bold 29px sans-serif";ctx.fillText(label,80,y+49);});
-      ctx.fillStyle="#ddd";ctx.font="30px sans-serif";ctx.fillText("wavo.lol  •  2026 year to date",76,1270);
+      if(bestRank&&bestRank[1]<100){ctx.fillStyle="#caff64";ctx.font="bold 37px sans-serif";ctx.fillText("TOP "+bestRank[1]+"%  •  "+bestRank[0].toUpperCase(),76,1190,928);ctx.fillStyle="#fff";ctx.font="25px sans-serif";ctx.fillText("Among eligible active users",76,1230,928);}
+      ctx.fillStyle="#ddd";ctx.font="30px sans-serif";ctx.fillText("wavo.lol  •  2026 year to date",76,1310);
       canvas.toBlob(blob=>{if(!blob){setShareStatus("Could not create image.");return;}const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="WavoX-Wrapped-2026.png";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);setShareStatus("Image created");},"image/png");
     }catch{setShareStatus("Could not create image on this device.");}
   }
@@ -414,8 +422,10 @@ function WavoWrapped({userId}) {
           <h2 style={{fontSize:"clamp(23px,4vw,44px)",lineHeight:1.12,margin:"6px 0",color:"#fff"}}>{card.h}</h2>
           <p style={{fontSize:"clamp(15px,2vw,20px)",lineHeight:1.45,maxWidth:580,color:"#fff",opacity:.87}}>{card.d}</p>
           {card.extra&&<p style={{fontSize:15,fontWeight:700,color:"var(--wx-accent)"}}>{card.extra}</p>}
+          {card.rank&&<div style={{alignSelf:"flex-start",fontWeight:800,fontSize:"clamp(16px,3vw,26px)",border:"1px solid var(--wx-accent)",color:"var(--wx-accent)",padding:"10px 17px",borderRadius:999,marginTop:12}}>✦ {card.rank}</div>}
+          {card.ranking&&<><div style={{display:"grid",gap:15,marginTop:18}}>{rankMetrics.map(([label,pct])=><div key={label}><div style={{display:"flex",justifyContent:"space-between",gap:12,marginBottom:6,fontWeight:700}}><span>{label}</span><span>Top {pct}%</span></div><div style={{height:10,borderRadius:99,background:"#ffffff20"}}><div style={{height:"100%",width:(100-pct+5)+"%",borderRadius:99,background:"var(--wx-accent)"}}/></div></div>)}</div><p style={{fontSize:12,opacity:.8}}>Based on retained messages, UTC calendar days, and active human accounts. Flagged test and fictional accounts are excluded. Ties share a rank; percentages round up to the nearest 5%.</p></>}
           {card.chart&&<div className="wx-wrap-bars" role="img" aria-label={"Monthly messages: "+stats.months.join(", ")}>{stats.months.map((n,i)=><div key={i} className="wx-wrap-bar" title={new Date(2026,i,1).toLocaleString(undefined,{month:"long"})+": "+n}><div style={{height:Math.max(2,n/Math.max(1,...stats.months)*105),background:"var(--wx-accent)",borderRadius:5}}/><span>{new Date(2026,i,1).toLocaleString("en",{month:"short"})}</span></div>)}</div>}
-          {card.summary&&<><div className="wx-wrap-summary">{[[complete?fmt(stats.total):"Unavailable","Sent"],[fmt(stats.chats),"Chats"],[complete?fmt(stats.longest):"Unavailable","Day streak"]].map(([value,label])=><div key={label}><strong style={{display:"block",fontSize:"clamp(15px,4vw,33px)",color:"var(--wx-accent)"}}>{value}</strong><span style={{fontSize:12}}>{label}</span></div>)}</div><div style={{display:"flex",flexWrap:"wrap",gap:8}}><button className="wx-wrap-btn" type="button" onClick={share}>Share recap</button><button className="wx-wrap-btn secondary" type="button" onClick={saveCard}>Save image</button></div><p role="status">{shareStatus}</p>{(!complete||stats.received===null||stats.calls===null||stats.posts===null)&&<button className="wx-wrap-btn secondary" type="button" onClick={()=>setAttempt(v=>v+1)}>Retry unavailable stats</button>}</>}
+          {card.summary&&<><div className="wx-wrap-summary">{[[complete?fmt(stats.total):"Unavailable","Sent"],[fmt(stats.chats),"Chats"],[complete?fmt(stats.longest):"Unavailable","Day streak"]].map(([value,label])=><div key={label}><strong style={{display:"block",fontSize:"clamp(15px,4vw,33px)",color:"var(--wx-accent)"}}>{value}</strong><span style={{fontSize:12}}>{label}</span></div>)}</div><div style={{display:"flex",flexWrap:"wrap",gap:8}}><button className="wx-wrap-btn" type="button" onClick={share}>Share recap</button><button className="wx-wrap-btn secondary" type="button" onClick={saveCard}>Save image</button></div><p role="status">{shareStatus}</p>{(!complete||stats.received===null||stats.calls===null||stats.posts===null||stats.rankings===null)&&<button className="wx-wrap-btn secondary" type="button" onClick={()=>setAttempt(v=>v+1)}>Retry unavailable stats</button>}</>}
         </div>}
         {card&&<div className="wx-wrap-actions"><button type="button" className="wx-wrap-btn secondary" disabled={slide===0} onClick={()=>go(-1)}>← Back</button><span style={{fontSize:12}}>{slide+1} / {cards.length}</span><button type="button" className="wx-wrap-btn" onClick={()=>slide===cards.length-1?setSlide(0):go(1)}>{slide===cards.length-1?"Replay ↻":"Next →"}</button></div>}
         <p style={{fontSize:11,opacity:.7,maxWidth:790,width:"100%",margin:"14px auto 0"}}>2026 year to date · device time zone · retained messages only · no message contents scanned.</p>
