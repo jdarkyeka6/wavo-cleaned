@@ -802,7 +802,11 @@ export default function App() {
     window.addEventListener("keydown", command);
     registerServiceWorker().catch(() => {});
     supabase.auth.getSession().then(({ data: authData }) => { setSession(authData.session || null); setBooting(false); });
-    const { data: authListener } = supabase.auth.onAuthStateChange((_event, next) => { setSession(next); setBooting(false); });
+    const { data: authListener } = supabase.auth.onAuthStateChange((event, next) => {
+      if (event === "SIGNED_OUT") sessionStorage.removeItem("wavo_support_session");
+      setSession(next);
+      setBooting(false);
+    });
     return () => { authListener.subscription.unsubscribe(); window.removeEventListener("online", setConnection); window.removeEventListener("offline", setConnection); window.removeEventListener("keydown", command); };
   }, []);
 
@@ -1026,6 +1030,12 @@ export default function App() {
   if (!session) return <AuthScreen onReady={setSession} />;
 
   const isDeepView = (tab === "inbox" && selectedFriend) || (tab === "spaces" && selectedSpace);
+  const isSupportSession = typeof window !== "undefined" && sessionStorage.getItem("wavo_support_session") === "1";
+
+  async function endSupportSession() {
+    sessionStorage.removeItem("wavo_support_session");
+    await supabase.auth.signOut();
+  }
 
   const uxPrefs = getUxPrefs(userId);
   const currentToolPinned = chatToolTarget ? data.pins.some((p) => p.kind === (chatToolTarget.kind === "dm" ? "dm" : "space") && p.target_id === String(chatToolTarget.target.id)) : false;
@@ -1034,6 +1044,36 @@ export default function App() {
   return (
     <main className="app-shell">
       <OfflineBanner online={online} queued={getOutbox(userId).length} />
+      {isSupportSession && (
+        <button
+          type="button"
+          onClick={endSupportSession}
+          title="Log out of this support session"
+          style={{
+            position: "fixed",
+            top: "calc(12px + env(safe-area-inset-top))",
+            right: "12px",
+            zIndex: 2147483000,
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 7,
+            minHeight: 38,
+            padding: "0 12px",
+            border: "1px solid rgba(255,255,255,.16)",
+            borderRadius: 999,
+            background: "rgba(11,20,35,.94)",
+            color: "#fff",
+            font: "inherit",
+            fontSize: 12,
+            fontWeight: 800,
+            cursor: "pointer",
+            boxShadow: "0 8px 24px rgba(0,0,0,.28)",
+            backdropFilter: "blur(12px)",
+          }}
+        >
+          <LogOut size={15} /> Log out
+        </button>
+      )}
       <WavoWrapped key={"invite-"+userId} userId={userId} announce invitationOnly />
       {!isDeepView && <Header pendingCount={data.requests.length + (data.invitations || []).length} onBell={() => setTab("inbox")} onSearch={() => setSearchOpen(true)} onCreate={() => actions.openCreate()} />}
       <PullToRefresh onRefresh={refresh}><div className="app-content">
