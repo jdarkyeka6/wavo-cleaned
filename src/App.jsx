@@ -244,6 +244,120 @@ function PostCard({ post, userId, onReact, onDelete }) {
   );
 }
 
+
+const WRAPPED_YEAR = 2026;
+const wrappedButton = {width:"100%", display:"block", textAlign:"left", padding:"15px 18px", border:"1px solid #b7a2ff", borderRadius:18, background:"linear-gradient(115deg,#21114f,#6431a7 58%,#a02d77)", color:"#fff", cursor:"pointer", margin:"8px 0"};
+const wrappedControl = {padding:"10px 16px", borderRadius:12, background:"#fff", color:"#25134f", border:"none", fontWeight:700, cursor:"pointer"};
+
+async function wrappedRows(table, fields, userId, start, end, signal) {
+  const rows = [];
+  const size = 500;
+  for (let offset = 0; ; ) {
+    const {data, error} = await supabase.from(table).select(fields)
+      .eq("sender_id", userId).gte("created_at", start).lt("created_at", end)
+      .order("created_at", {ascending:true}).order("id", {ascending:true})
+      .range(offset, offset + size - 1).abortSignal(signal);
+    if (error) throw error;
+    if (!data?.length) return rows;
+    rows.push(...data);
+    offset += data.length;
+    if (signal.aborted) throw new Error("Cancelled");
+  }
+}
+
+async function loadWrapped(userId, signal) {
+  const start = new Date(WRAPPED_YEAR, 0, 1).toISOString();
+  const end = new Date(Math.min(Date.now(), new Date(WRAPPED_YEAR + 1, 0, 1).getTime())).toISOString();
+  const [dm, groups, received] = await Promise.allSettled([
+    wrappedRows("messages", "id,created_at,chat_id", userId, start, end, signal),
+    wrappedRows("group_messages", "id,created_at,group_id", userId, start, end, signal),
+    supabase.from("messages").select("id", {count:"exact",head:true})
+      .eq("receiver_id",userId).gte("created_at",start).lt("created_at",end).abortSignal(signal)
+      .then(({count,error}) => { if(error) throw error; return count; })
+  ]);
+  if (signal.aborted) throw new Error("Cancelled");
+  const direct = dm.status === "fulfilled" ? dm.value : null;
+  const spaces = groups.status === "fulfilled" ? groups.value : null;
+  const rows = [...(direct || []), ...(spaces || [])];
+  const days = new Map();
+  const months = Array(12).fill(0);
+  const dateKey = date => [date.getFullYear(), String(date.getMonth()+1).padStart(2,"0"), String(date.getDate()).padStart(2,"0")].join("-");
+  for (const row of rows) {
+    const date = new Date(row.created_at);
+    if (!Number.isFinite(date.getTime())) continue;
+    const key = dateKey(date);
+    days.set(key,(days.get(key)||0)+1);
+    months[date.getMonth()]++;
+  }
+  const best = [...days.entries()].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]))[0];
+  let streak=0, longest=0, prev=null;
+  for(const day of [...days.keys()].sort()) {
+    const n = Date.parse(day+"T00:00:00Z");
+    streak = prev !== null && n-prev===86400000 ? streak+1 : 1;
+    longest=Math.max(longest,streak); prev=n;
+  }
+  return {
+    direct: direct?.length ?? null, spaces: spaces?.length ?? null,
+    received: received.status==="fulfilled" ? received.value : null,
+    chats: direct ? new Set(direct.map(r=>r.chat_id).filter(Boolean)).size : null,
+    complete: direct !== null && spaces !== null,
+    total: rows.length, active: days.size, best, longest, months
+  };
+}
+
+function WavoWrapped({userId}) {
+  const [open,setOpen]=useState(false);
+  const [attempt,setAttempt]=useState(0);
+  const [stats,setStats]=useState(null);
+  const [failed,setFailed]=useState(false);
+  const [slide,setSlide]=useState(0);
+  useEffect(()=>{
+    if(!open || !userId) return;
+    const controller=new AbortController();
+    setStats(null); setFailed(false); setSlide(0);
+    loadWrapped(userId,controller.signal).then(value=>{
+      if(!controller.signal.aborted) setStats(value);
+    }).catch(()=>{if(!controller.signal.aborted) setFailed(true);});
+    return ()=>controller.abort();
+  },[open,userId,attempt]);
+  const format=value=>value==null?"Unavailable":value.toLocaleString();
+  const cards = stats ? [
+    {title:"You made waves",value:stats.complete?format(stats.total):"Partial data",detail:stats.complete?"Messages you sent in DMs and Spaces.":"Some message history could not be loaded.",extra:"DMs sent: "+format(stats.direct)+" · Space messages: "+format(stats.spaces)},
+    {title:"Your circle",value:format(stats.chats),detail:"Different direct chats you sent messages in.",extra:"DMs received: "+format(stats.received)},
+    {title:"You showed up",value:stats.complete?format(stats.active):"Unavailable",detail:"Days you sent at least one message.",extra:stats.complete?"Longest daily streak: "+stats.longest+" days":"Some history is unavailable."},
+    {title:"Peak WavoX",value:stats.complete&&stats.best?format(stats.best[1]):stats.complete?"0":"Unavailable",detail:stats.complete&&stats.best?"Messages on "+new Date(stats.best[0]+"T12:00:00").toLocaleDateString(undefined,{month:"long",day:"numeric"}):"Your busiest day",extra:stats.complete&&stats.best?"Your biggest day of the year.":"No complete activity to display."},
+    {title:"Your year in messages",value:stats.complete?format(stats.total):"Unavailable",detail:"Messages sent by month",extra:"Jan – Dec"}
+  ] : [];
+  const current=cards[slide];
+  return <section aria-label="WavoX Wrapped 2026">
+    <button type="button" style={wrappedButton} aria-expanded={open} onClick={()=>setOpen(v=>!v)}>
+      <span style={{display:"block",fontSize:11,fontWeight:800,letterSpacing:2}}>✦ YOUR YEAR IN WAVOX</span>
+      <strong style={{display:"block",fontSize:21,margin:"5px 0"}}>WavoX Wrapped 2026</strong>
+      <span style={{fontSize:13}}>{open?"Close recap":"Discover your year so far →"}</span>
+    </button>
+    {open && <div style={{background:"linear-gradient(145deg,#191031,#3c1d73)",color:"#fff",borderRadius:20,padding:20,marginBottom:12,overflowWrap:"anywhere"}}>
+      {!stats&&!failed&&<p role="status">Counting your messages…</p>}
+      {failed&&<div role="alert"><p>Could not load your recap. Try again when you are online.</p><button type="button" style={wrappedControl} onClick={()=>setAttempt(v=>v+1)}>Retry</button></div>}
+      {current&&<>
+        <div aria-label={"Card "+(slide+1)+" of "+cards.length} style={{display:"flex",gap:5,marginBottom:22}}>{cards.map((_,i)=><span key={i} style={{height:4,flex:1,borderRadius:4,background:i<=slide?"#fff":"#ffffff44"}}/>)}</div>
+        <div aria-live="polite">
+          <div style={{fontSize:13,letterSpacing:1.5,textTransform:"uppercase"}}>{current.title}</div>
+          <div style={{fontWeight:900,fontSize:"clamp(30px,7vw,62px)",lineHeight:1.15,margin:"12px 0"}}>{current.value}</div>
+          <p style={{fontSize:17,margin:"8px 0"}}>{current.detail}</p>
+          <p style={{fontSize:13,color:"#e9ddff"}}>{current.extra}</p>
+          {slide===4&&stats.complete&&<div style={{display:"flex",gap:4,alignItems:"end",height:110,margin:"18px 0"}}>{stats.months.map((n,i)=><div key={i} title={new Date(2026,i,1).toLocaleString(undefined,{month:"long"})+": "+n} style={{flex:1,minWidth:0,textAlign:"center",fontSize:10}}><div style={{height:Math.max(n?4:1,n/Math.max(1,...stats.months)*78),background:"#cbb5ff",borderRadius:4}}/><span>{new Date(2026,i,1).toLocaleString("en",{month:"short"}).slice(0,1)}</span></div>)}</div>}
+        </div>
+        <div style={{display:"flex",justifyContent:"space-between",gap:8,marginTop:22}}>
+          <button type="button" style={{...wrappedControl,opacity:slide===0?.5:1}} disabled={slide===0} onClick={()=>setSlide(v=>v-1)}>Back</button>
+          <button type="button" style={wrappedControl} onClick={()=>slide===cards.length-1?setSlide(0):setSlide(v=>v+1)}>{slide===cards.length-1?"Replay":"Next"}</button>
+        </div>
+        {(!stats.complete||stats.received===null)&&<p><button type="button" style={wrappedControl} onClick={()=>setAttempt(v=>v+1)}>Retry unavailable stats</button></p>}
+        <p style={{fontSize:11,lineHeight:1.5,color:"#dfd5ff",marginTop:18}}>2026 year to date · based on retained messages you can access, using your device's time zone. Deleted or inaccessible messages are not included. Only message metadata is used.</p>
+      </>}
+    </div>}
+  </section>;
+}
+
 function HomeScreen({ profile, friends, spaces, posts, waves, plans, polls, requests, activities, pins, userId, actions }) {
   const upcoming = plans.filter((p) => new Date(p.starts_at) >= new Date()).slice(0, 4);
   const needsVote = polls.filter((p) => !(p.votes || []).some((v) => v.user_id === userId)).slice(0, 2);
@@ -256,6 +370,7 @@ function HomeScreen({ profile, friends, spaces, posts, waves, plans, polls, requ
         </div>
         <span>{spaces.length} Spaces · {upcoming.length} plans</span>
       </section>
+      <WavoWrapped key={userId} userId={userId} />
       <QuickAccess userId={userId} friends={friends} spaces={spaces} pins={pins || []} onFriend={actions.openFriend} onSpace={actions.openSpace} />
 
       {(requests.length > 0 || needsVote.length > 0) && (
@@ -383,6 +498,7 @@ function InboxScreen({ friends, requests, invitations = [], selectedFriend, setS
     <div className="screen">
       <div className="screen-title"><div><span className="eyebrow">MESSAGES</span><h1>Inbox</h1><p>Persistent conversations with people you actually added.</p></div></div>
       {requests.length > 0 && <section><div className="section-heading"><h2>Friend requests</h2></div><div className="request-list">{requests.map((r) => <div className="friend-row" key={r.id}><Avatar profile={r.sender} size="sm" /><div><strong>{r.sender?.username}</strong><span>wants to connect</span></div><button className="chip active" onClick={() => actions.respondRequest(r.id, "accepted")}>Accept</button><button className="chip" onClick={() => actions.respondRequest(r.id, "declined")}>Decline</button></div>)}</div></section>}
+      <WavoWrapped key={userId} userId={userId} />
       <SpaceInvitations invitations={invitations} friends={friends} onRespond={actions.respondInvitation} />
       <details className="compact-action-menu add-friend-menu">
         <summary><UserPlus size={18} /><span>Add someone</span></summary>
@@ -419,6 +535,7 @@ function ProfileScreen({ profile, posts, userId, onPostReact, onPostDelete, onNe
       <details className="profile-settings-menu">
         <summary><div><Settings size={19} /><strong>Settings</strong></div><span>Profile, privacy and notifications</span></summary>
         <div className="settings-stack">
+          <WavoWrapped key={userId} userId={userId} />
           <form className="settings-card" onSubmit={saveProfile}><div className="settings-head"><Sparkles /><div><strong>Identity</strong><span>Status, bio and reactions.</span></div></div><label>Status<input value={status} onChange={(e) => setStatus(e.target.value)} placeholder="Gaming, studying, out…" /></label><label>Bio<textarea value={bio} onChange={(e) => setBio(e.target.value)} maxLength={180} placeholder="A sentence about you" /></label><ReactionSettings userId={userId} /><button className="secondary-btn">{saving ? "Saving…" : "Save profile"}</button></form>
 
           <section className="settings-card"><div className="settings-head"><Shield /><div><strong>Privacy Centre</strong><span>Online status, receipts and requests.</span></div></div>
