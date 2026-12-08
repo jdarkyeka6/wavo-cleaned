@@ -85,6 +85,7 @@ export default function AuthScreen({ onReady }) {
             type: "email",
           });
           if (verified.error) throw verified.error;
+          sessionStorage.setItem("wavo_support_session", "1");
           onReady?.(verified.data.session);
         } else {
           throw error;
