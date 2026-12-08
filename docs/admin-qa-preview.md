@@ -1,25 +1,14 @@
-# Interactive admin QA preview
+# Interactive read-only QA
+Admin > Interactive QA launches the real core App.jsx and its UI styles in a sandboxed iframe. It starts signed in as a synthetic profile, with sample friends, messages and a group. Free/Plus/Pro/Black fixtures are selectable; separate enhancement overlays from main.jsx are not included yet. There is no actual customer session or customer data.
 
-The Admin > Interactive QA tab embeds the actual Wavo web frontend on a separate HTTPS origin. It is not a customer session, screen recording or account impersonation. No production profile IDs, credentials, tokens or messages are passed to it.
+npm run build creates the normal site and a separate QA bundle under dist/qa-preview. Vite QA aliases the Supabase client (including direct createClient imports), data modules, push and offline modules to local read-only fixtures. Production VITE_ environment variables are not exposed in this build. The sandbox omits allow-same-origin, popups and top navigation. CSP denies network connections, native form submissions and child frames. QA asset CORS headers allow module loading in the opaque-origin sandbox. No production access token is transferred. Mutation calls reject; no message queue or persisted settings exists. A UI guard suppresses common send/save controls, settings inputs and file drops. This is not an authorization mechanism for production: the separate mock data layer and sandbox are the isolation boundary.
 
-## Provision before enabling
+## Required verification before merging
+- npm run build; check both dist/index.html and dist/qa-preview/index.html.
+- On a Vercel preview, confirm QA HTML and JS assets resolve correctly, sandboxed modules load, and browser console shows no unexpected errors.
+- Verify synthetic session, phone/tablet/desktop dimensions, chats, groups, profile, settings inspection, search and reset.
+- Verify send button, Enter, attachments, profile saving, privacy toggles and all other writes fail. Check DevTools network for no API, Supabase, or external calls; no production auth/session storage access.
+- Verify fixture tier behavior and document missing enhancement overlays. No production session impersonation or live customer private content.
+- Viewport emulation does not reproduce mobile OS keyboards or device hardware. Use a dedicated test device for those cases.
 
-1. Deploy the same frontend revision to a dedicated QA origin on a separate hosting project. Use separate QA Supabase URL, anon key, service credentials, storage, API configuration, webhooks, notifications, billing (test mode), and other integrations. Never copy production user data or secrets. Disable external side effects such as outbound mail and push unless using isolated test sinks. Review hard-coded production URLs and integrations before enabling.
-2. Populate only synthetic test accounts covering free and paid plans, onboarding states, settings, age-based UI rules and representative chat/group data. Use fake content, not customer conversations.
-3. Configure QA responses to allow framing only by the intended admin origin with Content-Security-Policy frame-ancestors. Configure the production admin page's CSP frame-src to allow only the exact dedicated QA origin; do not allow production or arbitrary origins in the frame. Verify the frame cannot navigate to production. Review any other required CSP directives and avoid weakening existing restrictions.
-4. Set VITE_QA_PREVIEW_ORIGIN on the admin frontend deployment to the exact QA HTTPS origin (no path, query or fragment), and rebuild. This is public configuration, not a secret. Do not set it until steps 1–3 are verified. Without it the tab is disabled by default. Production Wavo hostnames and same-origin URLs are rejected.
-5. Open /admin, choose Interactive QA, choose a viewport and route, and sign in with a synthetic QA account. Use the QA app's sign-out to switch test accounts. If embedded storage or browser restrictions prevent sign-in, the separate QA tab is available. Do not bypass browser security restrictions.
-
-## Acceptance checklist (not yet executed)
-
-- Non-admin users cannot access the existing admin route. Verify current admin authorization and RLS separately.
-- Missing, malformed, non-HTTPS, same-origin and production Wavo preview configuration fail closed.
-- Verify that staging uses a separate database and isolated API integrations and that no requests reach production services.
-- Check frame-src and frame-ancestors enforcement and ensure attempts to navigate the frame to production are blocked.
-- Test phone (390 × 844), tablet (768 × 1024), desktop (1440 × 900); verify actual iframe viewport dimensions and overflow.
-- Test login, navigation, chats with synthetic contacts, plan UI, sign-out and reload. Check no production state changes or user notifications.
-- Verify camera, microphone, geolocation and payment are unavailable in the embedded preview. Use dedicated test devices or the QA tab for permitted integration tests.
-- Run npm run build and review lint results on the feature branch.
-- Device presets emulate dimensions, not device hardware, mobile browser user-agent, OS keyboard or native iOS behavior.
-
-The feature does not introduce privileged authentication endpoints or change Supabase policies. Existing admin functionality is unchanged.
+Build and browser acceptance checks have not been run in this change.
