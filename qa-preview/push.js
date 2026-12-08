@@ -1,0 +1,1 @@
+export const pushSupported=()=>false,registerServiceWorker=async()=>null,ensureNotificationPermission=async()=>false,registerVoipForPush=async()=>false,registerForPush=async()=>false,subscribeToPush=registerForPush,unsubscribeFromPush=async()=>false;
