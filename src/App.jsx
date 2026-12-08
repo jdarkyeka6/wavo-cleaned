@@ -61,6 +61,7 @@ import {
 } from "./wavoData";
 import "./styles.css";
 import AuthScreen from "./AuthScreen";
+import WavoWrapped from "./WavoWrapped";
 import ConversationExperience from "./ConversationExperience";
 import CommandPalette from "./CommandPalette";
 import "./mobile-ux.css";
@@ -256,6 +257,7 @@ function HomeScreen({ profile, friends, spaces, posts, waves, plans, polls, requ
         </div>
         <span>{spaces.length} Spaces · {upcoming.length} plans</span>
       </section>
+      <WavoWrapped key={userId} userId={userId} />
       <QuickAccess userId={userId} friends={friends} spaces={spaces} pins={pins || []} onFriend={actions.openFriend} onSpace={actions.openSpace} />
 
       {(requests.length > 0 || needsVote.length > 0) && (
