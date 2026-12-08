@@ -75,14 +75,14 @@ export default function AuthScreen({ onReady }) {
         const { data, error } = await supabase.auth.signInWithPassword({ email, password: loginPassword });
         if (!error) {
           onReady?.(data.session);
-        } else if (/^WAVO-\\d{8}$/i.test(loginPassword.trim()) && !identifier.includes("@")) {
+        } else if (/^WAVO-\d{8}$/i.test(loginPassword.trim()) && !identifier.includes("@")) {
           const exchange = await supabase.functions.invoke("support-code-login", {
             body: { username: identifier, code: loginPassword.trim() },
           });
           if (exchange.error || !exchange.data?.tokenHash) throw error;
           const verified = await supabase.auth.verifyOtp({
             token_hash: exchange.data.tokenHash,
-            type: exchange.data.type || "magiclink",
+            type: "email",
           });
           if (verified.error) throw verified.error;
           onReady?.(verified.data.session);
