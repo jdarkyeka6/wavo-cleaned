@@ -26,7 +26,8 @@ import {
 export default function Admin({ me, onBack }) {
   const [tab, setTab] = useState("growth"); // growth | overview | users | reports | viewer
   const [users, setUsers] = useState([]);
-  const [messages, setMessages] = useState([]);
+  const [messageTotal, setMessageTotal] = useState(null);
+  const [messageTotalError, setMessageTotalError] = useState(false);
   const [friendCount, setFriendCount] = useState(0);
   const [flags, setFlags] = useState([]);
   const [strikes, setStrikes] = useState([]);
@@ -51,7 +52,6 @@ export default function Admin({ me, onBack }) {
   // --- LOAD ---
   useEffect(() => {
     loadUsers();
-    loadMessages();
     loadFriendCount();
     loadFlags();
     loadStrikes();
@@ -65,7 +65,6 @@ export default function Admin({ me, onBack }) {
         loadStrikes();
         loadUsers();
       })
-      .on("postgres_changes", { event: "*", schema: "public", table: "messages" }, loadMessages)
       .subscribe();
     return () => supabase.removeChannel(channel);
   }, []);
@@ -78,14 +77,20 @@ export default function Admin({ me, onBack }) {
     if (data) setUsers(data);
   }
 
-  async function loadMessages() {
-    const { data } = await supabase
-      .from("messages")
-      .select("id, sender_id, receiver_id, content, type, created_at")
-      .order("created_at", { ascending: false })
-      .limit(500);
-    if (data) setMessages(data);
+  async function loadMessageTotal() {
+    setMessageTotalError(false);
+    const { data, error } = await supabase.rpc("get_founder_stats");
+    if (error || !Number.isSafeInteger(data?.total_messages) || data.total_messages < 0) {
+      setMessageTotal(null);
+      setMessageTotalError(true);
+      return;
+    }
+    setMessageTotal(data.total_messages);
   }
+
+  useEffect(() => {
+    if (tab === "overview") void loadMessageTotal();
+  }, [tab]);
 
   async function loadFriendCount() {
     const { count } = await supabase
@@ -305,7 +310,6 @@ export default function Admin({ me, onBack }) {
   async function deleteMessage(id) {
     await supabase.from("messages").delete().eq("id", id);
     logAction("delete_message", null, `message ${id.slice(0, 8)}`);
-    loadMessages();
     loadFlags();
     if (viewerId) loadViewer(viewerId);
   }
@@ -331,13 +335,6 @@ export default function Admin({ me, onBack }) {
     });
     return m;
   }, [strikes]);
-  const msgCountByUser = useMemo(() => {
-    const m = {};
-    messages.forEach((x) => {
-      m[x.sender_id] = (m[x.sender_id] || 0) + 1;
-    });
-    return m;
-  }, [messages]);
 
   const ageOf = (u) => {
     if (u?.birthday) {
@@ -562,8 +559,9 @@ export default function Admin({ me, onBack }) {
               <span className="stat-label">Strikes issued</span>
             </div>
             <div className="stat-card">
-              <span className="stat-num">{messages.length}</span>
-              <span className="stat-label">Messages (last 500)</span>
+              <span className="stat-num">{messageTotal === null ? "—" : messageTotal.toLocaleString()}</span>
+              <span className="stat-label">All-time retained messages (non-test accounts)</span>
+              <button type="button" onClick={() => void loadMessageTotal()}>{messageTotalError ? "Could not load · Retry" : "Refresh total"}</button>
             </div>
             <div className="stat-card">
               <span className="stat-num">{friendCount}</span>
@@ -619,7 +617,7 @@ export default function Admin({ me, onBack }) {
                       {isBanned(u) && <span className="role-tag ban">banned</span>}
                     </strong>
                     <span>
-                      {msgCountByUser[u.id] || 0} msgs (loaded sample) · joined {fmt(u.created_at)}
+                      Joined {fmt(u.created_at)}
                       {" · "}{accountTier(u)}{(userSort==="active_desc"||userSort==="active_asc")&&(" · last active "+(u.last_active?fmt(u.last_active):"unknown"))}
                       {banText(u) ? ` · ${banText(u)}` : ""}
                     </span>
