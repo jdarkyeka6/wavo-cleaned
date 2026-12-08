@@ -1,6 +1,5 @@
 import WavoWrapped from "./WavoWrapped";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { useEffect, useMemo, useState } from "react";
 import {
   Bell,
   CalendarDays,
