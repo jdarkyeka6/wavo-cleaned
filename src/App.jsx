@@ -315,13 +315,37 @@ async function loadWrapped(userId, signal) {
 }
 
 
-function WavoWrapped({userId}) {
+function WavoWrapped({userId,announce=false}) {
   const [open,setOpen]=useState(false);
   const [attempt,setAttempt]=useState(0);
   const [stats,setStats]=useState(null);
   const [failed,setFailed]=useState(false);
   const [slide,setSlide]=useState(0);
   const [shareStatus,setShareStatus]=useState("");
+  const [board,setBoard]=useState(null);
+  const [boardBusy,setBoardBusy]=useState(false);
+  const [boardError,setBoardError]=useState("");
+  useEffect(()=>{
+    if(!userId||(!open&&!announce))return;
+    let active=true;
+    supabase.rpc("wavox_wrapped_leaderboard_2026").then(({data,error})=>{if(active){if(error)setBoardError("Leaderboard unavailable. Reopen Wrapped to retry.");else {setBoard(data);setBoardError("");}}}).catch(()=>{if(active)setBoardError("Leaderboard unavailable.");});
+    return ()=>{active=false;};
+  },[userId,open,announce]);
+  async function chooseLeaderboard(p_share){
+    if(boardBusy)return;
+    setBoardBusy(true);setBoardError("");
+    try{const {data,error}=await supabase.rpc("wavox_wrapped_leaderboard_consent_2026",{p_share});if(error)throw error;setBoard(data);}
+    catch{setBoardError("Could not save your choice. Please try again.");}
+    finally{setBoardBusy(false);}
+  }
+  const categoryName={messages:"Messages sent",days:"Active days",streak:"Messaging streak"};
+  const consentPrompt=(board?.mine?.length>0||board?.choice===true)?<div style={{padding:16,margin:"12px 0",border:"1px solid #87cbd966",borderRadius:14,background:"#19343c",color:"#fff"}}>
+    <strong>{board.choice===true?"Your leaderboard sharing is enabled":board.choice===false?"Your ranking is private":"🏆 You placed in the top three!"}</strong>
+    {board.mine?.length>0&&<p style={{fontSize:13}}>{board.mine.map(x=>categoryName[x.category]+": #"+x.place).join(" · ")}</p>}
+    <p style={{fontSize:13}}>Choose whether all signed-in WavoX users may see your current username and top-three placements for 2026, including historical messaging activity. You can change this choice at any time. No message contents, contacts or email addresses are shared.</p>
+    <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>{board.choice!==true&&board.mine?.length>0&&<button type="button" className="wx-wrap-btn" disabled={boardBusy} onClick={()=>chooseLeaderboard(true)}>Yes, share my username and rankings</button>}{board.choice!==false&&<button type="button" className="wx-wrap-btn secondary" disabled={boardBusy} onClick={()=>chooseLeaderboard(false)}>{board.choice===true?"Stop sharing":"Keep private"}</button>}</div>
+    {boardError&&<p role="alert">{boardError}</p>}
+  </div>:null;
   const dialogRef=useRef(null);
   const triggerRef=useRef(null);
   useEffect(()=>{
@@ -413,6 +437,7 @@ function WavoWrapped({userId}) {
     <button ref={triggerRef} className="wx-wrap-launch" type="button" aria-haspopup="dialog" onClick={()=>setOpen(true)}>
       <span><span style={{display:"block",fontSize:11,letterSpacing:2,fontWeight:800,color:"#a4eaf0"}}>2026 / WAVOX</span><strong style={{display:"block",fontSize:25,letterSpacing:-1,margin:"6px 0"}}>Your Year in Waves</strong><span style={{fontSize:13}}>Your year. Your people. Your story. →</span></span><svg aria-hidden="true" width="82" height="52" viewBox="0 0 82 52" fill="none" stroke="#a4eaf0" strokeWidth="2.5" strokeLinecap="round">{[0,1,2].map(i=><path key={i} d={`M 4 ${13+i*12} C 22 ${-3+i*12}, 54 ${29+i*12}, 78 ${9+i*12}`}/>)}</svg>
     </button>
+    {announce&&!open&&board?.choice==null&&consentPrompt}
     {open&&<dialog ref={dialogRef} className="wx-wrap-dialog" aria-label="Your WavoX Year in Waves" onCancel={e=>{e.preventDefault();close();}} onKeyDown={e=>{if(e.target?.tagName==="BUTTON")return;if(e.key==="ArrowRight"){e.preventDefault();go(1);}if(e.key==="ArrowLeft"){e.preventDefault();go(-1);}}}>
       <div className="wx-wrap-stage" style={{background:card?.bg||"#102737","--wx-accent":card?.accent||"#7de2ed"}}>
         <svg aria-hidden="true" className="wx-wrap-orbit" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice" fill="none" stroke="currentColor" strokeWidth="1.5">{Array.from({length:8},(_,i)=><path key={i} d={`M -120 ${560+i*35} C 280 ${200+i*35}, 720 ${990+i*35}, 1320 ${360+i*35}`}/>)}</svg>
@@ -427,6 +452,7 @@ function WavoWrapped({userId}) {
           {card.extra&&<p style={{fontSize:15,fontWeight:700,color:"var(--wx-accent)"}}>{card.extra}</p>}
           {card.rank&&<div style={{alignSelf:"flex-start",fontWeight:800,fontSize:"clamp(16px,3vw,26px)",border:"1px solid var(--wx-accent)",color:"var(--wx-accent)",padding:"10px 17px",borderRadius:999,marginTop:12}}>{card.rank}</div>}
           {card.ranking&&<><div style={{display:"grid",gap:15,marginTop:18}}>{rankMetrics.map(([label,pct,place,tied])=><div key={label}><div style={{display:"flex",justifyContent:"space-between",gap:12,marginBottom:6,fontWeight:700}}><span>{label}</span><span>{rankLabel(pct,place,tied)}</span></div><div style={{height:10,borderRadius:99,background:"#ffffff20"}}><div style={{height:"100%",width:Math.min(100,100-pct+5)+"%",borderRadius:99,background:"var(--wx-accent)"}}/></div></div>)}</div></>}
+          {card.ranking&&<section style={{marginTop:24}}><h3>Community top three</h3><p style={{fontSize:13,opacity:.85}}>Only winners who choose to share appear here. Tied placements may be shared.</p>{board?.status==="ready"?Object.entries(categoryName).map(([category,label])=><div key={category} style={{padding:"10px 0",borderTop:"1px solid #ffffff25"}}><strong>{label}</strong>{(board.leaders||[]).filter(x=>x.category===category).length?(board.leaders||[]).filter(x=>x.category===category).map((x,i)=><div key={i} style={{display:"flex",justifyContent:"space-between",gap:12,padding:"6px 0"}}><span>#{x.place}</span><span>@{x.username}</span></div>):<p style={{fontSize:13,opacity:.8}}>No published placements yet.</p>}</div>):<p role="status">{boardError||"Loading leaderboard…"}</p>}{consentPrompt}</section>}
           {card.chart&&<div className="wx-wrap-bars" role="img" aria-label={"Monthly messages: "+stats.months.join(", ")}>{stats.months.map((n,i)=><div key={i} className="wx-wrap-bar" title={new Date(2026,i,1).toLocaleString(undefined,{month:"long"})+": "+n}><div style={{height:Math.max(2,n/Math.max(1,...stats.months)*105),background:"var(--wx-accent)",borderRadius:5}}/><span>{new Date(2026,i,1).toLocaleString("en",{month:"short"})}</span></div>)}</div>}
           {card.summary&&<><div className="wx-wrap-summary">{[[complete?fmt(stats.total):"Unavailable","Sent"],[fmt(stats.chats),"Chats"],[complete?fmt(stats.longest):"Unavailable","Day streak"]].map(([value,label])=><div key={label}><strong style={{display:"block",fontSize:"clamp(15px,4vw,33px)",color:"var(--wx-accent)"}}>{value}</strong><span style={{fontSize:12}}>{label}</span></div>)}</div><div style={{display:"flex",flexWrap:"wrap",gap:8}}><button className="wx-wrap-btn" type="button" onClick={share}>Share recap</button><button className="wx-wrap-btn secondary" type="button" onClick={saveCard}>Save image</button></div><p role="status">{shareStatus}</p>{(!complete||stats.received===null||stats.calls===null||stats.posts===null||stats.rankings===null)&&<button className="wx-wrap-btn secondary" type="button" onClick={()=>setAttempt(v=>v+1)}>Retry unavailable stats</button>}</>}
         </div>}
@@ -448,7 +474,7 @@ function HomeScreen({ profile, friends, spaces, posts, waves, plans, polls, requ
         </div>
         <span>{spaces.length} Spaces · {upcoming.length} plans</span>
       </section>
-      <WavoWrapped key={userId} userId={userId} />
+      <WavoWrapped key={userId} userId={userId} announce />
       <QuickAccess userId={userId} friends={friends} spaces={spaces} pins={pins || []} onFriend={actions.openFriend} onSpace={actions.openSpace} />
 
       {(requests.length > 0 || needsVote.length > 0) && (
