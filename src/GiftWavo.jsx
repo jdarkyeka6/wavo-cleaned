@@ -6,7 +6,17 @@ export default function GiftWavo() {
   const [plan,setPlan] = useState('standard')
   const [months,setMonths] = useState(1)
   const [discountCode,setDiscountCode] = useState('')
-  const test = discountCode.trim().toUpperCase() === 'TEST' && plan === 'standard' && months === 1
+  const normalizedCode = discountCode.trim().toUpperCase()
+  const test = normalizedCode === 'TEST' && plan === 'standard' && months === 1
+  const invalidCode = Boolean(normalizedCode && normalizedCode !== 'TEST')
+  function changeDiscountCode(value) {
+    setDiscountCode(value)
+    setNotice('')
+    if (value.trim().toUpperCase() === 'TEST') {
+      setPlan('standard')
+      setMonths(1)
+    }
+  }
   const [code,setCode] = useState('')
   const [notice,setNotice] = useState('')
   const [busy,setBusy] = useState(false)
@@ -31,13 +41,15 @@ export default function GiftWavo() {
   return <main className="auth-page"><section className="auth-card" style={{maxWidth:580}}>
     <a href="/profile">Back to Wavo</a><h1>🎁 Gift Wavo</h1>
     <p>Give someone a paid membership. One payment, no automatic renewal.</p>
-    {!enabled && <p role="status">Founder-only checkout test. Public gift purchases are not enabled.</p>}
+    {!enabled && <><p role="status">Founder-only checkout test. Public gift purchases are not enabled.</p><button type="button" disabled={busy} onClick={()=>changeDiscountCode('TEST')}>Use founder test (A$0.50)</button></>}
     <label>Membership <select value={plan} onChange={e=>setPlan(e.target.value)}><option value="standard">Premium</option><option value="pro">Pro</option></select></label>
     <label>Duration <select value={months} onChange={e=>setMonths(Number(e.target.value))}>{[1,3,6,12].map(n=><option key={n} value={n}>{n} month(s)</option>)}</select></label>
-    <label>Discount code <input value={discountCode} onChange={e=>setDiscountCode(e.target.value)} placeholder="Enter code" /></label>
+    <label>Discount code <input value={discountCode} onChange={e=>changeDiscountCode(e.target.value)} placeholder="Enter code" disabled={busy} /></label>
+    {invalidCode && <p role="status">Unrecognised discount code. Enter TEST (four letters) for the founder checkout test.</p>}
+    {normalizedCode === 'TEST' && !test && <p role="status">TEST only applies to one month of Premium. <button type="button" disabled={busy} onClick={()=>changeDiscountCode('TEST')}>Apply test configuration</button></p>}
     <h2>A${(test?0.50:(plan==='pro'?1999:499)*months/100).toFixed(2)}</h2>
     {test && <p>One-time real A$0.50 payment. Founder account only.</p>}
-    <button className="primary-btn" disabled={(!enabled&&!test)||busy} onClick={()=>request('buy')}>Buy gift</button>
+    <button className="primary-btn" disabled={(!enabled&&!test)||invalidCode||(normalizedCode==='TEST'&&!test)||busy} onClick={()=>request('buy')}>Buy gift</button>
     {sessionId && <button disabled={busy} onClick={()=>request('recover')}>Get my gift code</button>}
     {gift && <><textarea readOnly value={gift}/><button onClick={async()=>{try {await navigator.clipboard.writeText(gift);setNotice('Copied. Share privately with the recipient.')}catch{setNotice('Select and copy the code manually.')}}}>Copy gift code</button></>}
     <h2>Redeem a gift</h2><p>Initial release: recipients must have a free account without prior billing history.</p>
