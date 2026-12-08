@@ -199,10 +199,10 @@ function ProfileStudio({ userId, profile, tier, settings, setSettings, folders, 
   }
 
   async function fixStreak() {
-    setBusy('streak')
+    setBusy('streak'); setNotice('')
     try { const next = await repairStreak(); setStreak(next); setNotice('Streak repaired 🔥') }
-    catch (error) { setNotice(error?.message || 'There is no recent streak available to repair.') }
-    setBusy('')
+    catch (error) { setNotice(error?.message || 'There is no recent streak available to repair.'); try { setStreak(await getStreakState()) } catch {} }
+    finally { setBusy('') }
   }
 
   function toggleBadge(id) {
@@ -237,7 +237,7 @@ function ProfileStudio({ userId, profile, tier, settings, setSettings, folders, 
 
       <div className="wpp-folders-editor"><div><FolderPlus size={16}/><strong>Chat folders</strong><small>{folders.length} folder{folders.length === 1 ? '' : 's'}</small></div><div className="wpp-folder-chips">{folders.map((folder) => <span key={folder.id}>{folder.icon} {folder.name}</span>)}</div><div className="wpp-inline-form"><input maxLength={40} value={newFolder} onChange={(e) => setNewFolder(e.target.value)} placeholder="New folder name"/><button onClick={addFolder} disabled={!newFolder.trim()}>Add</button></div></div>
 
-      <div className="wpp-streak"><div><span>🔥</span><div><strong>{streak?.current_streak || 0} day streak</strong><small>{streak?.freezes || 0} freezes · {streak?.repairs || 0} repairs available</small></div></div>{(streak?.repairs || 0) > 0 && (streak?.previous_streak || 0) > 1 && <button disabled={busy === 'streak'} onClick={fixStreak}>Repair {streak.previous_streak}-day streak</button>}</div>
+      <div className="wpp-streak"><div><span>🔥</span><div><strong>{streak?.current_streak || 0} day streak</strong><small>{streak?.freezes || 0} freezes · {streak?.repairs || 0} repairs available</small></div></div>{streak?.repair_eligible === true && <button type="button" disabled={busy === 'streak'} onClick={fixStreak}>{busy === 'streak' ? 'Repairing…' : `Repair ${streak.previous_streak}-day streak`}</button>}{streak?.repair_eligible === false && (streak?.previous_streak || 0) > 1 && <small>{(streak?.repairs || 0) < 1 ? 'No repairs remaining' : 'Repair window expired (7 days)'}</small>}</div>
 
       <button className={`wpp-labs ${settings?.labs_enabled ? 'on' : ''}`} onClick={() => patch({ labs_enabled: !settings?.labs_enabled })}><WandSparkles/><div><strong>Wavo Labs</strong><span>Try experimental Wavo features before everyone else.</span></div><em>{settings?.labs_enabled ? 'ON' : 'OFF'}</em></button>
     </>}
