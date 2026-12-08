@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Bell,
   CalendarDays,
@@ -246,9 +246,6 @@ function PostCard({ post, userId, onReact, onDelete }) {
 
 
 const WRAPPED_YEAR = 2026;
-const wrappedButton = {width:"100%", display:"block", textAlign:"left", padding:"15px 18px", border:"1px solid #b7a2ff", borderRadius:18, background:"linear-gradient(115deg,#21114f,#6431a7 58%,#a02d77)", color:"#fff", cursor:"pointer", margin:"8px 0"};
-const wrappedControl = {padding:"10px 16px", borderRadius:12, background:"#fff", color:"#25134f", border:"none", fontWeight:700, cursor:"pointer"};
-
 async function wrappedRows(table, fields, userId, start, end, signal) {
   const rows = [];
   const size = 500;
@@ -268,12 +265,14 @@ async function wrappedRows(table, fields, userId, start, end, signal) {
 async function loadWrapped(userId, signal) {
   const start = new Date(WRAPPED_YEAR, 0, 1).toISOString();
   const end = new Date(Math.min(Date.now(), new Date(WRAPPED_YEAR + 1, 0, 1).getTime())).toISOString();
-  const [dm, groups, received] = await Promise.allSettled([
-    wrappedRows("messages", "id,created_at,chat_id", userId, start, end, signal),
+  const [dm, groups, received, calls, posts] = await Promise.allSettled([
+    wrappedRows("messages", "id,created_at,chat_id,receiver_id", userId, start, end, signal),
     wrappedRows("group_messages", "id,created_at,group_id", userId, start, end, signal),
     supabase.from("messages").select("id", {count:"exact",head:true})
       .eq("receiver_id",userId).gte("created_at",start).lt("created_at",end).abortSignal(signal)
       .then(({count,error}) => { if(error) throw error; return count; })
+    ,supabase.from("call_sessions").select("id",{count:"exact",head:true}).eq("caller_id",userId).gte("created_at",start).lt("created_at",end).abortSignal(signal).then(({count,error})=>{if(error)throw error;return count;})
+    ,supabase.from("posts").select("id",{count:"exact",head:true}).eq("author_id",userId).gte("created_at",start).lt("created_at",end).abortSignal(signal).then(({count,error})=>{if(error)throw error;return count;})
   ]);
   if (signal.aborted) throw new Error("Cancelled");
   const direct = dm.status === "fulfilled" ? dm.value : null;
@@ -281,13 +280,19 @@ async function loadWrapped(userId, signal) {
   const rows = [...(direct || []), ...(spaces || [])];
   const days = new Map();
   const months = Array(12).fill(0);
+  const hours = Array(24).fill(0);
+  const people = new Map();
+  for(const row of direct || []) if(row.receiver_id) people.set(row.receiver_id,(people.get(row.receiver_id)||0)+1);
+  const topPerson=[...people.entries()].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]))[0];
+  let topName=null;
+  if(topPerson){try{const {data,error}=await supabase.from("profiles").select("username").eq("id",topPerson[0]).abortSignal(signal).maybeSingle();if(!error)topName=data?.username||null;}catch{ /* optional label */ }}
   const dateKey = date => [date.getFullYear(), String(date.getMonth()+1).padStart(2,"0"), String(date.getDate()).padStart(2,"0")].join("-");
   for (const row of rows) {
     const date = new Date(row.created_at);
     if (!Number.isFinite(date.getTime())) continue;
     const key = dateKey(date);
     days.set(key,(days.get(key)||0)+1);
-    months[date.getMonth()]++;
+    months[date.getMonth()]++; hours[date.getHours()]++;
   }
   const best = [...days.entries()].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]))[0];
   let streak=0, longest=0, prev=null;
@@ -301,9 +306,12 @@ async function loadWrapped(userId, signal) {
     received: received.status==="fulfilled" ? received.value : null,
     chats: direct ? new Set(direct.map(r=>r.chat_id).filter(Boolean)).size : null,
     complete: direct !== null && spaces !== null,
-    total: rows.length, active: days.size, best, longest, months
+    total: rows.length, active: days.size, best, longest, months, hours,
+    topName, topCount:topPerson?.[1]||0, spaceCount:spaces?new Set(spaces.map(r=>r.group_id).filter(Boolean)).size:null,
+    calls:calls.status==="fulfilled"?calls.value:null, posts:posts.status==="fulfilled"?posts.value:null
   };
 }
+
 
 function WavoWrapped({userId}) {
   const [open,setOpen]=useState(false);
@@ -311,50 +319,108 @@ function WavoWrapped({userId}) {
   const [stats,setStats]=useState(null);
   const [failed,setFailed]=useState(false);
   const [slide,setSlide]=useState(0);
+  const [shareStatus,setShareStatus]=useState("");
+  const dialogRef=useRef(null);
+  const triggerRef=useRef(null);
   useEffect(()=>{
-    if(!open || !userId) return;
+    if(!open) return;
+    const dialog=dialogRef.current;
+    if(dialog&&!dialog.open)dialog.showModal();
+    return ()=>{if(dialog?.open)dialog.close();};
+  },[open]);
+  useEffect(()=>{
+    if(!open || !userId)return;
     const controller=new AbortController();
-    setStats(null); setFailed(false); setSlide(0);
-    loadWrapped(userId,controller.signal).then(value=>{
-      if(!controller.signal.aborted) setStats(value);
-    }).catch(()=>{if(!controller.signal.aborted) setFailed(true);});
+    setStats(null);setFailed(false);setSlide(0);setShareStatus("");
+    loadWrapped(userId,controller.signal).then(v=>{if(!controller.signal.aborted)setStats(v);}).catch(()=>{if(!controller.signal.aborted)setFailed(true);});
     return ()=>controller.abort();
   },[open,userId,attempt]);
-  const format=value=>value==null?"Unavailable":value.toLocaleString();
-  const cards = stats ? [
-    {title:"You made waves",value:stats.complete?format(stats.total):"Partial data",detail:stats.complete?"Messages you sent in DMs and Spaces.":"Some message history could not be loaded.",extra:"DMs sent: "+format(stats.direct)+" · Space messages: "+format(stats.spaces)},
-    {title:"Your circle",value:format(stats.chats),detail:"Different direct chats you sent messages in.",extra:"DMs received: "+format(stats.received)},
-    {title:"You showed up",value:stats.complete?format(stats.active):"Unavailable",detail:"Days you sent at least one message.",extra:stats.complete?"Longest daily streak: "+stats.longest+" days":"Some history is unavailable."},
-    {title:"Peak WavoX",value:stats.complete&&stats.best?format(stats.best[1]):stats.complete?"0":"Unavailable",detail:stats.complete&&stats.best?"Messages on "+new Date(stats.best[0]+"T12:00:00").toLocaleDateString(undefined,{month:"long",day:"numeric"}):"Your busiest day",extra:stats.complete&&stats.best?"Your biggest day of the year.":"No complete activity to display."},
-    {title:"Your year in messages",value:stats.complete?format(stats.total):"Unavailable",detail:"Messages sent by month",extra:"Jan – Dec"}
-  ] : [];
-  const current=cards[slide];
+  const fmt=v=>v==null?"Unavailable":v.toLocaleString();
+  const complete=stats?.complete;
+  const total=complete?fmt(stats.total):"Partial data";
+  const hour=stats?stats.hours.indexOf(Math.max(...stats.hours)):0;
+  const time=new Date(2026,0,1,hour).toLocaleTimeString(undefined,{hour:"numeric"});
+  const month=stats?stats.months.indexOf(Math.max(...stats.months)):0;
+  const monthName=new Date(2026,month,1).toLocaleString(undefined,{month:"long"});
+  const archetype=!complete?"The Unwritten Story":!stats.total?"The Fresh Start":stats.hours.slice(22).concat(stats.hours.slice(0,5)).reduce((a,b)=>a+b,0)>stats.total*.4?"The Night Owl":stats.longest>=14?"The Streak Keeper":stats.chats>=10?"The Connector":stats.spaces>stats.direct?"The Space Captain":"The Wave Maker";
+  const cards=stats?[
+    {k:"01 / THE INTRO",v:"2026",h:"Every message made a wave.",d:"A year of conversations, connections and moments. This is your WavoX story.",bg:"#180c42",accent:"#b8ff60",motif:"✳"},
+    {k:"02 / THE NUMBERS",v:total,h:"Messages sent.",d:complete?(stats.total===0?"Your story is just getting started.":"All the little moments added up."):"Some of your history could not be loaded.",extra:"Direct messages: "+fmt(stats.direct)+"  ·  Spaces: "+fmt(stats.spaces),bg:"#4220a2",accent:"#e1ff68",motif:"↗"},
+    {k:"03 / THE CONNECTIONS",v:fmt(stats.chats),h:"Different direct chats.",d:"You sent messages across your circle.",extra:fmt(stats.received)+" DMs received  ·  "+fmt(stats.spaceCount)+" Spaces you messaged",bg:"#083c45",accent:"#6affd5",motif:"◎"},
+    {k:"04 / YOUR MOST-MESSAGED",v:stats.direct===null?"Unavailable":stats.topCount?stats.topName?"@"+stats.topName:"Your top chat":"No DMs yet",h:stats.topCount?fmt(stats.topCount)+" messages sent to them.":"Your most-messaged person.",d:"Based on the direct messages you sent. This name stays out of your share card.",bg:"#53174d",accent:"#ffbce0",motif:"♡"},
+    {k:"05 / THE STREAK",v:complete?fmt(stats.longest):"Unavailable",h:"Days in a row.",d:complete?fmt(stats.active)+" different days with a message sent.":"Not enough complete history.",extra:complete&&stats.active?fmt(Math.round(stats.total/stats.active))+" messages per active day on average":"",bg:"#54250b",accent:"#ffd05b",motif:"⚡"},
+    {k:"06 / PEAK HOURS",v:complete&&stats.total?time:complete?"No activity":"Unavailable",h:"Your busiest hour of the day.",d:complete&&stats.total?"You sent "+fmt(stats.hours[hour])+" messages during this hour across the year.":"No complete activity to show.",extra:complete&&stats.best?"Busiest date: "+new Date(stats.best[0]+"T12:00:00").toLocaleDateString(undefined,{month:"long",day:"numeric"})+" · "+fmt(stats.best[1])+" messages":"",bg:"#142249",accent:"#b9cbff",motif:"◷"},
+    {k:"07 / THE TIMELINE",v:complete&&stats.total?monthName:complete?"No activity":"Unavailable",h:"Your biggest month.",d:"Your messaging rhythm, from January to December.",chart:complete,bg:"#371b62",accent:"#ff9ae2",motif:"▥"},
+    {k:"08 / BEYOND THE CHAT",v:fmt(stats.calls),h:"Direct calls you started.",d:"Some conversations needed more than a text.",extra:fmt(stats.posts)+" posts shared",bg:"#00444e",accent:"#77e8ff",motif:"◉"},
+    {k:"09 / YOUR WAVOX TYPE",v:archetype,h:"Your messaging personality.",d:!complete?"A complete recap is needed to determine your type.": "A playful title inspired by your activity, not a real personality assessment.",bg:"#481d78",accent:"#f4c6ff",motif:"✷"},
+    {k:"10 / THE FINALE",v:"That's a wrap.",h:"Your 2026, in one card.",d:"Keep the memories. Share the numbers, if you want.",summary:true,bg:"#121b31",accent:"#caff64",motif:"✳"}
+  ]:[];
+  const card=cards[slide];
+  const close=()=>{setOpen(false);triggerRef.current?.focus();};
+  const go=delta=>{setSlide(i=>Math.max(0,Math.min(cards.length-1,i+delta)));setShareStatus("");};
+  const shareText=()=>["My WavoX Wrapped 2026",archetype,complete?fmt(stats.total)+" messages sent":null,stats.chats!==null?fmt(stats.chats)+" direct chats":null,complete?fmt(stats.longest)+"-day longest streak":null,"wavo.lol"].filter(Boolean).join("\n");
+  async function share(){
+    try{
+      if(navigator.share){await navigator.share({title:"WavoX Wrapped 2026",text:shareText()});setShareStatus("Shared");}
+      else if(navigator.clipboard){await navigator.clipboard.writeText(shareText());setShareStatus("Copied recap");}
+      else setShareStatus("Sharing is unavailable on this device.");
+    }catch(e){if(e?.name!=="AbortError")setShareStatus("Could not share. Please try again.");}
+  }
+  function saveCard(){
+    try {
+      const canvas=document.createElement("canvas");canvas.width=1080;canvas.height=1350;
+      const ctx=canvas.getContext("2d");if(!ctx)throw Error("Canvas unavailable");
+      const gradient=ctx.createLinearGradient(0,0,1080,1350);gradient.addColorStop(0,"#171039");gradient.addColorStop(1,"#6534a2");ctx.fillStyle=gradient;ctx.fillRect(0,0,1080,1350);
+      ctx.fillStyle="#caff64";ctx.font="bold 46px sans-serif";ctx.fillText("WAVOX  /  WRAPPED",76,110);ctx.font="bold 230px sans-serif";ctx.fillText("2026",65,345);
+      ctx.fillStyle="#fff";ctx.font="bold 53px sans-serif";ctx.fillText(archetype,76,440,928);
+      const vals=[[complete?fmt(stats.total):"Unavailable","MESSAGES SENT"],[fmt(stats.chats),"DIRECT CHATS"],[complete?fmt(stats.longest):"Unavailable","DAY STREAK"]];
+      vals.forEach(([value,label],i)=>{let y=570+i*205;ctx.fillStyle="#caff64";ctx.font="bold 82px sans-serif";ctx.fillText(value,76,y,928);ctx.fillStyle="#fff";ctx.font="bold 29px sans-serif";ctx.fillText(label,80,y+49);});
+      ctx.fillStyle="#ddd";ctx.font="30px sans-serif";ctx.fillText("wavo.lol  •  2026 year to date",76,1270);
+      canvas.toBlob(blob=>{if(!blob){setShareStatus("Could not create image.");return;}const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="WavoX-Wrapped-2026.png";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);setShareStatus("Image created");},"image/png");
+    }catch{setShareStatus("Could not create image on this device.");}
+  }
   return <section aria-label="WavoX Wrapped 2026">
-    <button type="button" style={wrappedButton} aria-expanded={open} onClick={()=>setOpen(v=>!v)}>
-      <span style={{display:"block",fontSize:11,fontWeight:800,letterSpacing:2}}>✦ YOUR YEAR IN WAVOX</span>
-      <strong style={{display:"block",fontSize:21,margin:"5px 0"}}>WavoX Wrapped 2026</strong>
-      <span style={{fontSize:13}}>{open?"Close recap":"Discover your year so far →"}</span>
+    <style>{`
+      .wx-wrap-launch{width:100%;display:flex;align-items:center;justify-content:space-between;text-align:left;gap:12px;padding:20px;border:0;border-radius:18px;background:linear-gradient(120deg,#211044,#682bba 72%,#a12b82);color:white;cursor:pointer;overflow:hidden;margin:8px 0;box-shadow:0 8px 30px #6b32b133}
+      .wx-wrap-dialog{position:fixed!important;inset:0!important;width:100vw!important;max-width:none!important;height:100dvh!important;max-height:none!important;margin:0!important;border:0!important;padding:0!important;background:#171039;color:#fff;overflow:auto;box-sizing:border-box;z-index:2147483647}
+      .wx-wrap-dialog::backdrop{background:#10091f}
+      .wx-wrap-stage{position:relative;isolation:isolate;display:flex;flex-direction:column;min-height:100%;box-sizing:border-box;padding:max(20px,env(safe-area-inset-top)) max(22px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(22px,env(safe-area-inset-left));overflow:hidden}
+      .wx-wrap-orbit{position:absolute;z-index:-1;right:-8vw;top:2vh;font-size:clamp(180px,52vw,720px);line-height:1;color:var(--wx-accent);opacity:.13;pointer-events:none;transform:rotate(-14deg)}
+      .wx-wrap-story{width:min(100%,790px);margin:auto;flex:1;display:flex;flex-direction:column;justify-content:center;padding:32px 0;animation:wxStory .42s cubic-bezier(.2,.8,.2,1) both}
+      @keyframes wxStory{from{opacity:0;transform:translateY(22px) scale(.98)}to{opacity:1;transform:none}}
+      .wx-wrap-big{font-weight:950;font-size:clamp(42px,10vw,122px);line-height:.95;letter-spacing:-.065em;overflow-wrap:anywhere;margin:18px 0;color:var(--wx-accent)}
+      .wx-wrap-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;max-width:790px;width:100%;margin:0 auto}
+      .wx-wrap-btn{border:0;border-radius:999px;padding:13px 22px;background:var(--wx-accent,#caff64);color:#151223;font-weight:800;cursor:pointer;min-height:44px}
+      .wx-wrap-btn.secondary{background:#ffffff20;color:#fff}.wx-wrap-btn:disabled{opacity:.3;cursor:default}
+      .wx-wrap-bars{display:flex;align-items:end;gap:5px;height:130px;margin-top:24px}
+      .wx-wrap-bar{min-width:0;flex:1;text-align:center;font-size:10px}
+      .wx-wrap-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:24px 0}
+      .wx-wrap-summary>div{padding:14px 8px;border:1px solid #ffffff30;border-radius:16px;overflow-wrap:anywhere}
+      @media(max-width:480px){.wx-wrap-summary>div{padding:10px 5px}.wx-wrap-btn{padding:12px 16px}.wx-wrap-big{font-size:clamp(38px,12vw,76px)}}
+      @media(prefers-reduced-motion:reduce){.wx-wrap-story{animation:none}}
+    `}</style>
+    <button ref={triggerRef} className="wx-wrap-launch" type="button" aria-haspopup="dialog" onClick={()=>setOpen(true)}>
+      <span><span style={{display:"block",fontSize:11,letterSpacing:2,fontWeight:800,color:"#e1ff68"}}>✳ THE YEAR IS YOURS</span><strong style={{display:"block",fontSize:25,letterSpacing:-1,margin:"6px 0"}}>WavoX Wrapped '26</strong><span style={{fontSize:13}}>Your year. Your people. Your story. →</span></span><span aria-hidden="true" style={{fontSize:58,lineHeight:1,color:"#d9ff70"}}>✳</span>
     </button>
-    {open && <div style={{background:"linear-gradient(145deg,#191031,#3c1d73)",color:"#fff",borderRadius:20,padding:20,marginBottom:12,overflowWrap:"anywhere"}}>
-      {!stats&&!failed&&<p role="status">Counting your messages…</p>}
-      {failed&&<div role="alert"><p>Could not load your recap. Try again when you are online.</p><button type="button" style={wrappedControl} onClick={()=>setAttempt(v=>v+1)}>Retry</button></div>}
-      {current&&<>
-        <div aria-label={"Card "+(slide+1)+" of "+cards.length} style={{display:"flex",gap:5,marginBottom:22}}>{cards.map((_,i)=><span key={i} style={{height:4,flex:1,borderRadius:4,background:i<=slide?"#fff":"#ffffff44"}}/>)}</div>
-        <div aria-live="polite">
-          <div style={{fontSize:13,letterSpacing:1.5,textTransform:"uppercase"}}>{current.title}</div>
-          <div style={{fontWeight:900,fontSize:"clamp(30px,7vw,62px)",lineHeight:1.15,margin:"12px 0"}}>{current.value}</div>
-          <p style={{fontSize:17,margin:"8px 0"}}>{current.detail}</p>
-          <p style={{fontSize:13,color:"#e9ddff"}}>{current.extra}</p>
-          {slide===4&&stats.complete&&<div style={{display:"flex",gap:4,alignItems:"end",height:110,margin:"18px 0"}}>{stats.months.map((n,i)=><div key={i} title={new Date(2026,i,1).toLocaleString(undefined,{month:"long"})+": "+n} style={{flex:1,minWidth:0,textAlign:"center",fontSize:10}}><div style={{height:Math.max(n?4:1,n/Math.max(1,...stats.months)*78),background:"#cbb5ff",borderRadius:4}}/><span>{new Date(2026,i,1).toLocaleString("en",{month:"short"}).slice(0,1)}</span></div>)}</div>}
-        </div>
-        <div style={{display:"flex",justifyContent:"space-between",gap:8,marginTop:22}}>
-          <button type="button" style={{...wrappedControl,opacity:slide===0?.5:1}} disabled={slide===0} onClick={()=>setSlide(v=>v-1)}>Back</button>
-          <button type="button" style={wrappedControl} onClick={()=>slide===cards.length-1?setSlide(0):setSlide(v=>v+1)}>{slide===cards.length-1?"Replay":"Next"}</button>
-        </div>
-        {(!stats.complete||stats.received===null)&&<p><button type="button" style={wrappedControl} onClick={()=>setAttempt(v=>v+1)}>Retry unavailable stats</button></p>}
-        <p style={{fontSize:11,lineHeight:1.5,color:"#dfd5ff",marginTop:18}}>2026 year to date · based on retained messages you can access, using your device's time zone. Deleted or inaccessible messages are not included. Only message metadata is used.</p>
-      </>}
-    </div>}
+    {open&&<dialog ref={dialogRef} className="wx-wrap-dialog" aria-label="Your WavoX Wrapped" onCancel={e=>{e.preventDefault();close();}} onKeyDown={e=>{if(e.target?.tagName==="BUTTON")return;if(e.key==="ArrowRight"){e.preventDefault();go(1);}if(e.key==="ArrowLeft"){e.preventDefault();go(-1);}}}>
+      <div className="wx-wrap-stage" style={{background:card?.bg||"#171039","--wx-accent":card?.accent||"#caff64"}}>
+        <div aria-hidden="true" className="wx-wrap-orbit">{card?.motif||"✳"}</div>
+        <div style={{display:"flex",gap:5,maxWidth:790,width:"100%",margin:"0 auto"}}>{cards.map((_,i)=><span key={i} style={{flex:1,height:4,borderRadius:8,background:i<=slide?"var(--wx-accent)":"#ffffff33"}}/>)}</div>
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",maxWidth:790,width:"100%",margin:"12px auto",gap:12}}><strong style={{letterSpacing:2,fontSize:13}}>WAVOX / 2026</strong><button type="button" className="wx-wrap-btn secondary" onClick={close} aria-label="Close Wrapped">✕</button></div>
+        {!card&&<div className="wx-wrap-story"><div className="wx-wrap-big">{failed?"Try again.":"Making waves."}</div><p role={failed?"alert":"status"}>{failed?"We couldn't load your activity.":"Counting your year in conversations…"}</p>{failed&&<button className="wx-wrap-btn" type="button" onClick={()=>setAttempt(v=>v+1)}>Retry</button>}</div>}
+        {card&&<div className="wx-wrap-story" key={slide} aria-live="polite">
+          <div style={{fontWeight:800,letterSpacing:2,fontSize:12}}>{card.k}</div>
+          <div className="wx-wrap-big">{card.v}</div>
+          <h2 style={{fontSize:"clamp(23px,4vw,44px)",lineHeight:1.12,margin:"6px 0",color:"#fff"}}>{card.h}</h2>
+          <p style={{fontSize:"clamp(15px,2vw,20px)",lineHeight:1.45,maxWidth:580,color:"#fff",opacity:.87}}>{card.d}</p>
+          {card.extra&&<p style={{fontSize:15,fontWeight:700,color:"var(--wx-accent)"}}>{card.extra}</p>}
+          {card.chart&&<div className="wx-wrap-bars" role="img" aria-label={"Monthly messages: "+stats.months.join(", ")}>{stats.months.map((n,i)=><div key={i} className="wx-wrap-bar" title={new Date(2026,i,1).toLocaleString(undefined,{month:"long"})+": "+n}><div style={{height:Math.max(2,n/Math.max(1,...stats.months)*105),background:"var(--wx-accent)",borderRadius:5}}/><span>{new Date(2026,i,1).toLocaleString("en",{month:"short"})}</span></div>)}</div>}
+          {card.summary&&<><div className="wx-wrap-summary">{[[complete?fmt(stats.total):"Unavailable","Sent"],[fmt(stats.chats),"Chats"],[complete?fmt(stats.longest):"Unavailable","Day streak"]].map(([value,label])=><div key={label}><strong style={{display:"block",fontSize:"clamp(15px,4vw,33px)",color:"var(--wx-accent)"}}>{value}</strong><span style={{fontSize:12}}>{label}</span></div>)}</div><div style={{display:"flex",flexWrap:"wrap",gap:8}}><button className="wx-wrap-btn" type="button" onClick={share}>Share recap</button><button className="wx-wrap-btn secondary" type="button" onClick={saveCard}>Save image</button></div><p role="status">{shareStatus}</p>{(!complete||stats.received===null||stats.calls===null||stats.posts===null)&&<button className="wx-wrap-btn secondary" type="button" onClick={()=>setAttempt(v=>v+1)}>Retry unavailable stats</button>}</>}
+        </div>}
+        {card&&<div className="wx-wrap-actions"><button type="button" className="wx-wrap-btn secondary" disabled={slide===0} onClick={()=>go(-1)}>← Back</button><span style={{fontSize:12}}>{slide+1} / {cards.length}</span><button type="button" className="wx-wrap-btn" onClick={()=>slide===cards.length-1?setSlide(0):go(1)}>{slide===cards.length-1?"Replay ↻":"Next →"}</button></div>}
+        <p style={{fontSize:11,opacity:.7,maxWidth:790,width:"100%",margin:"14px auto 0"}}>2026 year to date · device time zone · retained messages only · no message contents scanned.</p>
+      </div>
+    </dialog>}
   </section>;
 }
 
