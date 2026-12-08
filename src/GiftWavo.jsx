@@ -44,11 +44,12 @@ export default function GiftWavo() {
     {!enabled && <><p role="status">Founder-only checkout test. Public gift purchases are not enabled.</p><button type="button" disabled={busy} onClick={()=>changeDiscountCode('TEST')}>Use founder test (A$0.50)</button></>}
     <label>Membership <select value={plan} onChange={e=>setPlan(e.target.value)}><option value="standard">Premium</option><option value="pro">Pro</option></select></label>
     <label>Duration <select value={months} onChange={e=>setMonths(Number(e.target.value))}>{[1,3,6,12].map(n=><option key={n} value={n}>{n} month(s)</option>)}</select></label>
-    <label>Discount code <input value={discountCode} onChange={e=>changeDiscountCode(e.target.value)} placeholder="Enter code" disabled={busy} /></label>
+    {!enabled && <><label>Discount code <input value={discountCode} onChange={e=>changeDiscountCode(e.target.value)} placeholder="Enter code" disabled={busy} /></label>
     {invalidCode && <p role="status">Unrecognised discount code. Enter TEST (four letters) for the founder checkout test.</p>}
-    {normalizedCode === 'TEST' && !test && <p role="status">TEST only applies to one month of Premium. <button type="button" disabled={busy} onClick={()=>changeDiscountCode('TEST')}>Apply test configuration</button></p>}
+    {normalizedCode === 'TEST' && !test && <p role="status">TEST only applies to one month of Premium. <button type="button" disabled={busy} onClick={()=>changeDiscountCode('TEST')}>Apply test configuration</button></p>}</>}
     <h2>A${(test?0.50:(plan==='pro'?1999:499)*months/100).toFixed(2)}</h2>
     {test && <p>One-time real A$0.50 payment. Founder account only.</p>}
+    {enabled && <p role="status">Before buying: the recipient must have a free Wavo account with no previous billing history. Keep your gift code private and save your checkout confirmation link. Contact support for payment or redemption issues.</p>}
     <button className="primary-btn" disabled={(!enabled&&!test)||invalidCode||(normalizedCode==='TEST'&&!test)||busy} onClick={()=>request('buy')}>Buy gift</button>
     {sessionId && <button disabled={busy} onClick={()=>request('recover')}>Get my gift code</button>}
     {gift && <><textarea readOnly value={gift}/><button onClick={async()=>{try {await navigator.clipboard.writeText(gift);setNotice('Copied. Share privately with the recipient.')}catch{setNotice('Select and copy the code manually.')}}}>Copy gift code</button></>}
