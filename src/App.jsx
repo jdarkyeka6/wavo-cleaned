@@ -252,7 +252,7 @@ async function wrappedRows(table, fields, userId, start, end, signal) {
   const size = 500;
   for (let offset = 0; ; ) {
     const {data, error} = await supabase.from(table).select(fields)
-      .eq("sender_id", userId).gte("created_at", start).lt("created_at", end)
+      .eq("sender_id", userId).is("deleted_at",null).gte("created_at", start).lt("created_at", end)
       .order("created_at", {ascending:true}).order("id", {ascending:true})
       .range(offset, offset + size - 1).abortSignal(signal);
     if (error) throw error;
@@ -264,8 +264,8 @@ async function wrappedRows(table, fields, userId, start, end, signal) {
 }
 
 async function loadWrapped(userId, signal) {
-  const start = new Date(WRAPPED_YEAR, 0, 1).toISOString();
-  const end = new Date(Math.min(Date.now(), new Date(WRAPPED_YEAR + 1, 0, 1).getTime())).toISOString();
+  const start = new Date(Date.UTC(WRAPPED_YEAR, 0, 1)).toISOString();
+  const end = new Date(Math.min(Date.now(), Date.UTC(WRAPPED_YEAR + 1, 0, 1))).toISOString();
   const [dm, groups, received, calls, posts, rankings] = await Promise.allSettled([
     wrappedRows("messages", "id,created_at,chat_id,receiver_id", userId, start, end, signal),
     wrappedRows("group_messages", "id,created_at,group_id", userId, start, end, signal),
@@ -288,13 +288,13 @@ async function loadWrapped(userId, signal) {
   const topPerson=[...people.entries()].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]))[0];
   let topName=null;
   if(topPerson){try{const {data,error}=await supabase.from("profiles").select("username").eq("id",topPerson[0]).abortSignal(signal).maybeSingle();if(!error)topName=data?.username||null;}catch{ /* optional label */ }}
-  const dateKey = date => [date.getFullYear(), String(date.getMonth()+1).padStart(2,"0"), String(date.getDate()).padStart(2,"0")].join("-");
+  const dateKey = date => date.toISOString().slice(0,10);
   for (const row of rows) {
     const date = new Date(row.created_at);
     if (!Number.isFinite(date.getTime())) continue;
     const key = dateKey(date);
     days.set(key,(days.get(key)||0)+1);
-    months[date.getMonth()]++; hours[date.getHours()]++;
+    months[date.getUTCMonth()]++; hours[date.getUTCHours()]++;
   }
   const best = [...days.entries()].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]))[0];
   let streak=0, longest=0, prev=null;
@@ -403,8 +403,8 @@ function WavoWrapped({userId,announce=false,invitationOnly=false}) {
     {k:"02 / THE NUMBERS",v:total,h:"Messages sent.",d:complete?(stats.total===0?"Your story is just getting started.":"All the little moments added up."):"Some of your history could not be loaded.",extra:"Direct messages: "+fmt(stats.direct)+"  ·  Spaces: "+fmt(stats.spaces),rank:rankText(ranks?.messages_top_pct,ranks?.messages_place,ranks?.messages_tied),bg:"#142b46",accent:"#9fc9ff"},
     {k:"03 / THE CONNECTIONS",v:fmt(stats.chats),h:"Different direct chats.",d:"You sent messages across your circle.",extra:fmt(stats.received)+" DMs received  ·  "+fmt(stats.spaceCount)+" Spaces you messaged",bg:"#103638",accent:"#8be4d3"},
     {k:"04 / YOUR MOST-MESSAGED",v:stats.direct===null?"Unavailable":stats.topCount?stats.topName?"@"+stats.topName:"Your top chat":"No DMs yet",h:stats.topCount?fmt(stats.topCount)+" messages sent to them.":"Your most-messaged person.",d:"Some people make a bigger splash.",bg:"#2e2941",accent:"#e5b8e6"},
-    {k:"05 / THE STREAK",v:complete?fmt(stats.longest):"Unavailable",h:"Days in a row.",d:complete?fmt(stats.active)+" different days with a message sent.":"Not enough complete history.",extra:complete&&stats.active?fmt(Math.round(stats.total/stats.active))+" messages per active day on average":"",rank:rankText(ranks?.streak_top_pct,ranks?.streak_place,ranks?.streak_tied),bg:"#342b36",accent:"#ffca9b"},
-    {k:"06 / PEAK HOURS",v:complete&&stats.total?time:complete?"No activity":"Unavailable",h:"Your busiest hour of the day.",d:complete&&stats.total?"You sent "+fmt(stats.hours[hour])+" messages during this hour across the year.":"No complete activity to show.",extra:complete&&stats.best?"Busiest date: "+new Date(stats.best[0]+"T12:00:00").toLocaleDateString(undefined,{month:"long",day:"numeric"})+" · "+fmt(stats.best[1])+" messages":"",bg:"#17283e",accent:"#a8bfff"},
+    {k:"05 / THE STREAK",v:complete?fmt(stats.longest):"Unavailable",h:"Days in a row.",d:complete?fmt(stats.active)+" different days with a message sent (UTC).":"Not enough complete history.",extra:complete&&stats.active?fmt(Math.round(stats.total/stats.active))+" messages per active day on average":"",rank:rankText(ranks?.streak_top_pct,ranks?.streak_place,ranks?.streak_tied),bg:"#342b36",accent:"#ffca9b"},
+    {k:"06 / PEAK HOURS",v:complete&&stats.total?time:complete?"No activity":"Unavailable",h:"Your busiest hour of the day (UTC).",d:complete&&stats.total?"You sent "+fmt(stats.hours[hour])+" messages during this hour across the year.":"No complete activity to show.",extra:complete&&stats.best?"Busiest date: "+new Date(stats.best[0]+"T12:00:00").toLocaleDateString(undefined,{month:"long",day:"numeric"})+" · "+fmt(stats.best[1])+" messages":"",bg:"#17283e",accent:"#a8bfff"},
     {k:"07 / THE TIMELINE",v:complete&&stats.total?monthName:complete?"No activity":"Unavailable",h:"Your biggest month.",d:"Your messaging rhythm, from January to December.",chart:complete,bg:"#282b46",accent:"#c4b9ff"},
     {k:"08 / BEYOND THE CHAT",v:fmt(stats.calls),h:"Direct calls you started.",d:"Some conversations needed more than a text.",extra:fmt(stats.posts)+" posts shared",bg:"#113744",accent:"#8cd9ee"},
     {k:"09 / THE RANKINGS",v:bestRank?rankLabel(bestRank[1],bestRank[2],bestRank[3]):"Not ranked yet",h:bestRank?"Your strongest ranking: "+bestRank[0].toLowerCase()+".":"Your place in the WavoX community.",d:bestRank?"See where you made the biggest waves.":"Your ranking is not available yet.",ranking:true,bg:"#19343c",accent:"#91e2db"},
