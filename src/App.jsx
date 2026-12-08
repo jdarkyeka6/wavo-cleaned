@@ -360,10 +360,11 @@ function WavoWrapped({userId,announce=false,invitationOnly=false}) {
   }
   const categoryName={messages:"Messages sent",days:"Active days",streak:"Messaging streak"};
   const choice=board?.choice??invitation?.choice;
+  const ownPlacements=board?.mine??invitation?.mine??[];
   const canShare=board?.mine?.length>0||invitation?.pending===true;
   const consentPrompt=(canShare||choice===true)?<div style={{padding:16,margin:"12px 0",border:"1px solid #87cbd966",borderRadius:14,background:"#19343c",color:"#fff"}}>
     <strong>{choice===true?"Your leaderboard sharing is enabled":choice===false?"Your ranking is private":"🏆 You placed in the top three!"}</strong>
-    {board?.mine?.length>0&&<p style={{fontSize:13}}>{board.mine.map(x=>categoryName[x.category]+": #"+x.place).join(" · ")}</p>}
+    {ownPlacements.length>0&&<p style={{fontSize:13}}>{ownPlacements.map(x=>categoryName[x.category]+": #"+x.place).join(" · ")}</p>}
     <p style={{fontSize:13}}>Choose whether all signed-in WavoX users may see your current username and top-three placements for 2026, including historical messaging activity. You can change this choice at any time. No message contents, contacts or email addresses are shared.</p>
     <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>{choice!==true&&canShare&&<button type="button" className="wx-wrap-btn" disabled={boardBusy} onClick={()=>chooseLeaderboard(true)}>Yes, share my username and rankings</button>}{choice!==false&&<button type="button" className="wx-wrap-btn secondary" disabled={boardBusy} onClick={()=>chooseLeaderboard(false)}>{choice===true?"Stop sharing":"Keep private"}</button>}</div>
     {boardError&&<p role="alert">{boardError}</p>}
