@@ -18,3 +18,5 @@ export const supabase={
  from:query, rpc:(name)=>{const c=query(""); if(name!=="wavox_wrapped_invitation_2026")c.update();else c.maybeSingle();return c;},
  channel,removeChannel:async()=>{},functions:{invoke:deny},storage:{from:()=>({upload:deny,remove:deny,download:deny,getPublicUrl:()=>({data:{publicUrl:""}})})}
 };
+
+export const createClient=()=>supabase;
