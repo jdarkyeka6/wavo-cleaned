@@ -41,6 +41,8 @@ import {
   getPrivacySettings,
   getProfile,
   getSpaceMessages,
+  getSpaceInvitations,
+  respondSpaceInvitation,
   getSpaces,
   getWaves,
   reactToWave,
@@ -297,7 +299,21 @@ function HomeScreen({ profile, friends, spaces, posts, waves, plans, polls, requ
   );
 }
 
-function SpacesScreen({ spaces, selectedSpace, setSelectedSpace, messages, messageText, setMessageText, sendMessage, plans, polls, activities, userId, actions }) {
+function SpaceInvitations({ invitations, friends, onRespond }) {
+  const [pending, setPending] = useState([]);
+  async function respond(id, accept) {
+    if (pending.includes(id)) return;
+    setPending((prev) => [...prev, id]);
+    try { await onRespond(id, accept); } finally { setPending((prev) => prev.filter((x) => x !== id)); }
+  }
+  if (!invitations.length) return null;
+  return <section><div className="section-heading"><h2>Space invitations</h2><span className="tiny-pill">{invitations.length}</span></div><div className="request-list">{invitations.map((invite) => {
+    const sender = friends.find((f) => f.id === invite.inviter_id);
+    return <div className="friend-row" key={invite.id}><Avatar profile={sender} size="sm" /><div><strong>{invite.space_name}</strong><span>{sender?.username || "A friend"} invited you</span></div><button className="chip active" disabled={pending.includes(invite.id)} onClick={() => respond(invite.id, true)}>Accept</button><button className="chip" disabled={pending.includes(invite.id)} onClick={() => respond(invite.id, false)}>Decline</button></div>;
+  })}</div></section>;
+}
+
+function SpacesScreen({ spaces, invitations = [], friends = [], selectedSpace, setSelectedSpace, messages, messageText, setMessageText, sendMessage, plans, polls, activities, userId, actions }) {
   if (selectedSpace) {
     const spacePlans = plans.filter((p) => p.group_id === selectedSpace.id);
     const spacePolls = polls.filter((p) => p.group_id === selectedSpace.id);
@@ -336,12 +352,13 @@ function SpacesScreen({ spaces, selectedSpace, setSelectedSpace, messages, messa
   return (
     <div className="screen">
       <div className="screen-title"><div><span className="eyebrow">YOUR GROUPS</span><h1>Spaces</h1><p>A shared home for plans, decisions, activities and chat.</p></div><button className="round-action" onClick={() => actions.openCreate("space")}><Plus /></button></div>
+      <SpaceInvitations invitations={invitations} friends={friends} onRespond={actions.respondInvitation} />
       {spaces.length ? <div className="space-grid">{spaces.map((space) => <button className="space-card" key={space.id} onClick={() => setSelectedSpace(space)}><div className="space-emoji">{space.emoji || "🌊"}</div><div><strong>{space.name}</strong><span>{space.description || "Open your Space"}</span></div><span className="tiny-pill">{space.role}</span></button>)}</div> : <div className="empty-card big"><Users /><strong>Your first Space starts here</strong><span>Create one for your closest friends, gaming crew, team or whatever group actually matters.</span><button onClick={() => actions.openCreate("space")}>Create Space</button></div>}
     </div>
   );
 }
 
-function InboxScreen({ friends, requests, selectedFriend, setSelectedFriend, messages, messageText, setMessageText, sendMessage, userId, actions, nicknames = {} }) {
+function InboxScreen({ friends, requests, invitations = [], selectedFriend, setSelectedFriend, messages, messageText, setMessageText, sendMessage, userId, actions, nicknames = {} }) {
   const [search, setSearch] = useState("");
   const [results, setResults] = useState([]);
   const [searching, setSearching] = useState(false);
@@ -366,6 +383,7 @@ function InboxScreen({ friends, requests, selectedFriend, setSelectedFriend, mes
     <div className="screen">
       <div className="screen-title"><div><span className="eyebrow">MESSAGES</span><h1>Inbox</h1><p>Persistent conversations with people you actually added.</p></div></div>
       {requests.length > 0 && <section><div className="section-heading"><h2>Friend requests</h2></div><div className="request-list">{requests.map((r) => <div className="friend-row" key={r.id}><Avatar profile={r.sender} size="sm" /><div><strong>{r.sender?.username}</strong><span>wants to connect</span></div><button className="chip active" onClick={() => actions.respondRequest(r.id, "accepted")}>Accept</button><button className="chip" onClick={() => actions.respondRequest(r.id, "declined")}>Decline</button></div>)}</div></section>}
+      <SpaceInvitations invitations={invitations} friends={friends} onRespond={actions.respondInvitation} />
       <details className="compact-action-menu add-friend-menu">
         <summary><UserPlus size={18} /><span>Add someone</span></summary>
         <div className="add-friend-card"><form onSubmit={runSearch}><Search size={17} /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search username" /><button>{searching ? "…" : "Search"}</button></form>{results.map((p) => <div className="friend-row search-result" key={p.id}><Avatar profile={p} size="sm" /><div><strong>{p.username}</strong><span>{p.status || "Wavo user"}</span></div><button onClick={() => actions.addFriend(p.id)}>Add</button></div>)}</div>
@@ -427,12 +445,16 @@ function ToggleRow({ label, value, onChange }) {
 
 function CreateModal({ mode, setMode, spaces, friends, presetSpace, onClose, onCreated, userId }) {
   const [busy, setBusy] = useState(false);
+  const [createError, setCreateError] = useState("");
+  const [inviteSearch, setInviteSearch] = useState("");
   const [form, setForm] = useState({
-    body: "", postVisibility: "friends", postRecipients: [], audience: presetSpace ? "space" : "friends", groupId: presetSpace || spaces[0]?.id || "", title: "", location: "", startsAt: "", notes: "", question: "", option1: "", option2: "", option3: "", activityType: "would_you_rather", items: "", name: "", description: "", emoji: "🌊",
+    body: "", postVisibility: "friends", postRecipients: [], audience: presetSpace ? "space" : "friends", groupId: presetSpace || spaces[0]?.id || "", title: "", location: "", startsAt: "", notes: "", question: "", option1: "", option2: "", option3: "", activityType: "would_you_rather", items: "", name: "", description: "", emoji: "🌊", spaceInvitees: [],
   });
 
   async function submit(e) {
     e.preventDefault();
+    if (busy) return;
+    setCreateError("");
     setBusy(true);
     try {
       if (mode === "post") await createPost(userId, { body: form.body, visibility: form.postVisibility, recipientIds: form.postRecipients });
@@ -440,12 +462,12 @@ function CreateModal({ mode, setMode, spaces, friends, presetSpace, onClose, onC
       if (mode === "plan") await createPlan(userId, { groupId: form.groupId, title: form.title, location: form.location, startsAt: new Date(form.startsAt).toISOString(), notes: form.notes });
       if (mode === "poll") await createPoll(userId, { groupId: form.groupId, question: form.question, options: [form.option1, form.option2, form.option3] });
       if (mode === "activity") await createActivity(userId, { groupId: form.groupId, type: form.activityType, title: form.title, items: form.items.split("\n").map((x) => x.trim()).filter(Boolean) });
-      if (mode === "space") await createSpace(userId, { name: form.name, description: form.description, emoji: form.emoji });
+      if (mode === "space") await createSpace(userId, { name: form.name, description: form.description, emoji: form.emoji, invitees: form.spaceInvitees });
       await onCreated();
       onClose();
     } catch (err) {
       console.error("[wavo] create", err);
-      alert(GENERIC_ERROR);
+      setCreateError(mode === "space" ? (err?.code === "42501" ? "Could not create this Space or invite one of the selected friends. Check your selection and try again." : "Could not create your Space. Please try again.") : GENERIC_ERROR);
     } finally { setBusy(false); }
   }
 
@@ -483,10 +505,19 @@ function CreateModal({ mode, setMode, spaces, friends, presetSpace, onClose, onC
             {mode === "plan" && <><label>Plan name<input required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="Beach, dinner, gaming…" /></label><label>When<input required type="datetime-local" value={form.startsAt} onChange={(e) => setForm({ ...form, startsAt: e.target.value })} /></label><label>Where<input value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} placeholder="Optional place" /></label><label>Notes<textarea value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></label></>}
             {mode === "poll" && <><label>Question<input required value={form.question} onChange={(e) => setForm({ ...form, question: e.target.value })} placeholder="Where are we eating?" /></label>{[1, 2, 3].map((n) => <label key={n}>Option {n}<input required={n < 3} value={form[`option${n}`]} onChange={(e) => setForm({ ...form, [`option${n}`]: e.target.value })} /></label>)}</>}
             {mode === "activity" && <><label>Activity<select value={form.activityType} onChange={(e) => setForm({ ...form, activityType: e.target.value })}><option value="would_you_rather">Would You Rather</option><option value="most_likely">Who's Most Likely</option><option value="this_or_that">This or That</option><option value="random_picker">Random Picker</option><option value="bracket">Bracket</option></select></label><label>Title<input required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="Tonight's chaos" /></label><label>Items<textarea value={form.items} onChange={(e) => setForm({ ...form, items: e.target.value })} placeholder={'One item per line\nPizza\nBurgers\nTacos'} /></label></>}
-            {mode === "space" && <><label>Emoji<input className="emoji-input" value={form.emoji} onChange={(e) => setForm({ ...form, emoji: e.target.value })} maxLength={4} /></label><label>Name<input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Summer Crew" /></label><label>Description<textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="What this Space is for" /></label></>}
+            {mode === "space" && <><label>Emoji<input className="emoji-input" value={form.emoji} onChange={(e) => setForm({ ...form, emoji: e.target.value })} maxLength={4} /></label><label>Name<input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} maxLength={100} placeholder="Summer Crew" /></label><label>Description<textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="What this Space is for" /></label>
+              <div className="post-audience-picker">
+                <div className="audience-picker-head"><span>Who do you want to invite?</span><strong>{form.spaceInvitees.length} selected</strong></div>
+                {friends.length > 0 ? <><label>Search friends<input value={inviteSearch} onChange={(e) => setInviteSearch(e.target.value)} placeholder="Search username" /></label><div className="audience-list">{friends.filter((f) => (f.username || "").toLowerCase().includes(inviteSearch.trim().toLowerCase())).map((friend) => {
+                  const selected = form.spaceInvitees.includes(friend.id);
+                  return <button type="button" key={friend.id} className={selected ? "audience-person selected" : "audience-person"} aria-pressed={selected} disabled={!selected && form.spaceInvitees.length >= 100} onClick={() => setForm((prev) => ({ ...prev, spaceInvitees: selected ? prev.spaceInvitees.filter((id) => id !== friend.id) : [...prev.spaceInvitees, friend.id] }))}><Avatar profile={friend} size="sm" /><span>{friend.username}</span><i className="audience-check">{selected && <Check size={16} />}</i></button>;
+                })}</div></> : <div className="form-note">No friends yet. You can still create a Space.</div>}
+                <div className="form-note">Optional. Friends receive an invitation and choose whether to join.</div>
+              </div></>}
             {needSpace && <label>Space<select required value={form.groupId} onChange={(e) => setForm({ ...form, groupId: e.target.value })}><option value="" disabled>Choose a Space</option>{spaces.map((s) => <option key={s.id} value={s.id}>{s.emoji || "🌊"} {s.name}</option>)}</select></label>}
             {needSpace && spaces.length === 0 && <div className="form-note">Create a Space first. Plans, polls and activities belong somewhere instead of floating around loose.</div>}
-            <div className="modal-actions"><button type="button" className="text-btn" onClick={() => setMode(null)}>Back</button><button className="primary-btn" disabled={busy || (needSpace && !form.groupId) || (mode === "post" && form.postVisibility === "selected" && form.postRecipients.length === 0)}>{busy ? "Creating…" : `Create ${CREATE_TYPES.find((t) => t.id === mode)?.label}`}</button></div>
+            {createError && <div className="form-note" role="alert">{createError}</div>}
+            <div className="modal-actions"><button type="button" className="text-btn" disabled={busy} onClick={() => { setCreateError(""); setMode(null); }}>Back</button><button className="primary-btn" disabled={busy || (mode === "space" && !form.name.trim()) || (needSpace && !form.groupId) || (mode === "post" && form.postVisibility === "selected" && form.postRecipients.length === 0)}>{busy ? "Creating…" : `Create ${CREATE_TYPES.find((t) => t.id === mode)?.label}`}</button></div>
           </form>
         )}
       </div>
@@ -498,7 +529,7 @@ export default function App() {
   const [session, setSession] = useState(null);
   const [booting, setBooting] = useState(true);
   const [tab, setTab] = useState("home");
-  const [data, setData] = useState({ profile: null, friends: [], requests: [], spaces: [], posts: [], waves: [], plans: [], polls: [], activities: [], privacy: null, locations: [], pins: [], nicknames: {} });
+  const [data, setData] = useState({ profile: null, friends: [], requests: [], invitations: [], spaces: [], posts: [], waves: [], plans: [], polls: [], activities: [], privacy: null, locations: [], pins: [], nicknames: {} });
   const [createMode, setCreateMode] = useState(false);
   const [presetSpace, setPresetSpace] = useState(null);
   const [selectedFriend, setSelectedFriend] = useState(null);
@@ -528,13 +559,13 @@ export default function App() {
   async function refresh() {
     if (!userId) return;
     try {
-      const [profile, friends, requests, spaces, privacy, pins, nicknames] = await Promise.all([
-        getProfile(userId), getFriends(userId), getIncomingFriendRequests(userId), getSpaces(userId), getPrivacySettings(userId), getChatPins(userId), getNicknames(userId),
+      const [profile, friends, requests, spaces, privacy, pins, nicknames, invitations] = await Promise.all([
+        getProfile(userId), getFriends(userId), getIncomingFriendRequests(userId), getSpaces(userId), getPrivacySettings(userId), getChatPins(userId), getNicknames(userId), getSpaceInvitations(userId),
       ]);
       const [posts, waves, plans, polls, activities, locations] = await Promise.all([
         getPosts(userId, friends), getWaves(), getPlans(userId, spaces), getPolls(), getActivities(), getActiveLocationShares(),
       ]);
-      const next = { profile, friends, requests, spaces, posts, waves, plans, polls, activities, privacy, locations, pins, nicknames };
+      const next = { profile, friends, requests, invitations, spaces, posts, waves, plans, polls, activities, privacy, locations, pins, nicknames };
       setData(next);
       cacheAppData(userId, next);
     } catch (err) {
@@ -551,6 +582,10 @@ export default function App() {
     if (cached) setData((prev) => ({ ...prev, ...cached }));
     refresh();
   }, [userId]);
+
+  useEffect(() => {
+    if (userId && (tab === "spaces" || tab === "inbox")) refresh();
+  }, [userId, tab]);
 
   useEffect(() => {
     if (!userId || !selectedFriend) { setMessages([]); return; }
@@ -613,6 +648,7 @@ export default function App() {
     openFriend: (friend) => { rememberRecent(userId, "friend", friend.id); setTab("inbox"); setSelectedSpace(null); setSelectedFriend(friend); },
     openSpace: (space) => { rememberRecent(userId, "space", space.id); setTab("spaces"); setSelectedFriend(null); setSelectedSpace(space); },
     openChatTools: (kind, target) => setChatToolTarget({ kind, target }),
+    respondInvitation: async (id, accept) => { try { await respondSpaceInvitation(id, accept); await refresh(); setToast(accept ? "Space joined" : "Invitation declined"); } catch (err) { console.error("[wavo] invitation", err); setToast("Could not respond to this invitation. Please refresh and try again."); } },
     respondRequest: async (id, status) => { await respondFriendRequest(id, status); await refresh(); setToast(status === "accepted" ? "Friend added" : "Request updated"); },
     addFriend: async (receiverId) => { await sendFriendRequest(userId, receiverId); setToast("Friend request sent"); },
     rsvp: async (planId, response) => { await setRsvp(userId, planId, response); await refresh(); },
@@ -748,11 +784,11 @@ export default function App() {
   return (
     <main className="app-shell">
       <OfflineBanner online={online} queued={getOutbox(userId).length} />
-      {!isDeepView && <Header pendingCount={data.requests.length} onBell={() => setTab("inbox")} onSearch={() => setSearchOpen(true)} onCreate={() => actions.openCreate()} />}
+      {!isDeepView && <Header pendingCount={data.requests.length + (data.invitations || []).length} onBell={() => setTab("inbox")} onSearch={() => setSearchOpen(true)} onCreate={() => actions.openCreate()} />}
       <PullToRefresh onRefresh={refresh}><div className="app-content">
         {tab === "home" && <HomeScreen {...data} userId={userId} actions={actions} />}
-        {tab === "spaces" && <SpacesScreen spaces={data.spaces} selectedSpace={selectedSpace} setSelectedSpace={setSelectedSpace} messages={messages} messageText={messageText} setMessageText={setMessageText} sendMessage={sendCurrentMessage} plans={data.plans} polls={data.polls} activities={data.activities} userId={userId} actions={actions} />}
-        {tab === "inbox" && <InboxScreen friends={data.friends} requests={data.requests} selectedFriend={selectedFriend} setSelectedFriend={setSelectedFriend} messages={messages} messageText={messageText} setMessageText={setMessageText} sendMessage={sendCurrentMessage} userId={userId} actions={actions} nicknames={data.nicknames} />}
+        {tab === "spaces" && <SpacesScreen spaces={data.spaces} invitations={data.invitations} friends={data.friends} selectedSpace={selectedSpace} setSelectedSpace={setSelectedSpace} messages={messages} messageText={messageText} setMessageText={setMessageText} sendMessage={sendCurrentMessage} plans={data.plans} polls={data.polls} activities={data.activities} userId={userId} actions={actions} />}
+        {tab === "inbox" && <InboxScreen friends={data.friends} requests={data.requests} invitations={data.invitations} selectedFriend={selectedFriend} setSelectedFriend={setSelectedFriend} messages={messages} messageText={messageText} setMessageText={setMessageText} sendMessage={sendCurrentMessage} userId={userId} actions={actions} nicknames={data.nicknames} />}
         {tab === "you" && <ProfileScreen profile={data.profile} posts={data.posts.filter((p) => p.author_id === userId)} userId={userId} onPostReact={actions.reactPost} onPostDelete={actions.deletePost} onNewPost={() => actions.openCreate("post")} privacy={data.privacy} locations={data.locations.filter((l) => l.owner_id === userId)} onPrivacy={updatePrivacy} onProfileSaved={refresh} onEnableNotifications={enableNotifications} onStopLocations={stopLocations} onLogout={() => supabase.auth.signOut()} />}
       </div></PullToRefresh>
       {!isDeepView && <BottomNav tab={tab} setTab={(next) => { setTab(next); if (next !== "spaces") setSelectedSpace(null); if (next !== "inbox") setSelectedFriend(null); }} />}
