@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "./supabaseClient";
 import FounderDashboard from "./FounderDashboard";
+import WavoWrapped from "./WavoWrapped";
 import SignupIntelligence from "./SignupIntelligence";
 import "./signup-intelligence.css";
 import {
@@ -22,6 +23,41 @@ import {
   Ban,
   Flame,
 } from "lucide-react";
+
+function WrappedPreview({users}) {
+  const [selected,setSelected]=useState("");
+  const [scenario,setScenario]=useState("active");
+  const [query,setQuery]=useState("");
+  const filtered=users.filter(u=>String(u.username||"").toLowerCase().includes(query.trim().toLowerCase()));
+  const sample=useMemo(()=>{
+    const active=scenario!=="empty";
+    const months=active?[0,0,12,45,68,91,120,150,210,190,284,72]:Array(12).fill(0);
+    const hours=Array(24).fill(0);
+    if(active){hours[9]=142;hours[17]=300;hours[19]=500;hours[22]=300;}
+    return {direct:active?1020:0,spaces:active?222:0,received:active?800:0,chats:active?12:0,complete:scenario!=="partial",total:active?1242:0,active:active?94:0,best:active?["2026-11-15",45]:undefined,longest:active?18:0,months,hours,topName:null,topCount:active?225:0,spaceCount:active?4:0,calls:scenario==="partial"?null:active?32:0,posts:active?8:0,rankings:active?{status:"ready",messages_top_pct:10,messages_place:2,active_days_top_pct:20,active_days_place:4,streak_top_pct:15,streak_place:3}:null};
+  },[scenario]);
+  const user=users.find(u=>u.id===selected);
+  return <section className="admin-card" aria-label="Wrapped preview">
+    <h2>Wrapped preview</h2>
+    <p>Select a profile and test the same Wrapped slides using fictional activity. No private activity is retrieved or changed.</p>
+    <label style={{display:"block",marginBottom:8}}>Search usernames
+      <input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search users" style={{display:"block",width:"100%",marginTop:6}} />
+    </label>
+    <label style={{display:"block",marginBottom:12}}>Profile
+      <select value={selected} onChange={e=>setSelected(e.target.value)} style={{display:"block",width:"100%",marginTop:6}}>
+        <option value="">Choose a user</option>
+        {user&&!filtered.some(u=>u.id===selected)&&<option value={user.id}>@{user.username}</option>}
+        {filtered.map(u=><option key={u.id} value={u.id}>@{u.username||"Unnamed user"}</option>)}
+      </select>
+    </label>
+    <label style={{display:"block",marginBottom:12}}>Sample activity
+      <select value={scenario} onChange={e=>setScenario(e.target.value)} style={{display:"block",width:"100%",marginTop:6}}>
+        <option value="active">Active account</option><option value="empty">No activity</option><option value="partial">Partial data</option>
+      </select>
+    </label>
+    {user&&<><p role="status">Previewing sample Wrapped for @{user.username}. Figures are fictional.</p><WavoWrapped key={selected+":"+scenario} previewStats={sample}/></>}
+  </section>;
+}
 
 export default function Admin({ me, onBack }) {
   const [tab, setTab] = useState("growth"); // growth | overview | users | reports | viewer
@@ -507,6 +543,9 @@ export default function Admin({ me, onBack }) {
         <button className={tab === "viewer" ? "active" : ""} onClick={() => setTab("viewer")}>
           <Eye size={15} /> Viewer
         </button>
+        <button className={tab === "wrapped" ? "active" : ""} onClick={() => setTab("wrapped")}>
+          <Eye size={15} /> Wrapped
+        </button>
         <button className={tab === "announce" ? "active" : ""} onClick={() => setTab("announce")}>
           <Megaphone size={15} /> Announce
         </button>
@@ -521,6 +560,7 @@ export default function Admin({ me, onBack }) {
       <div className="admin-body">
         {tab === "growth" && <FounderDashboard />}
         {tab === "signups" && <SignupIntelligence />}
+        {tab === "wrapped" && <WrappedPreview users={users} />}
 
         {tab === "overview" && (
           <div className="stat-grid">
