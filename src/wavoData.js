@@ -83,16 +83,26 @@ export async function getSpaces(userId) {
   return uniq([...(owned || []), ...memberGroups]).map((g) => ({ ...g, role: roles[g.id] || (g.created_by === userId ? "owner" : "member") }));
 }
 
-export async function createSpace(userId, { name, description, emoji }) {
-  const { data, error } = await supabase
-    .from("groups")
-    .insert({ name: name.trim(), description: description?.trim() || null, emoji: emoji || "🌊", created_by: userId })
-    .select("*")
-    .single();
+export async function createSpace(userId, { name, description, emoji, invitees = [] }) {
+  const { data, error } = await supabase.rpc("create_space_with_invites", {
+    p_name: name.trim(), p_description: description?.trim() || null,
+    p_emoji: emoji || "🌊", p_invitees: [...new Set(invitees)].filter((id) => id !== userId),
+  });
   if (error) throw error;
-  const { error: memberError } = await supabase.from("group_members").insert({ group_id: data.id, user_id: userId, role: "owner" });
-  if (memberError && memberError.code !== "23505") throw memberError;
   return data;
+}
+
+export async function getSpaceInvitations(userId) {
+  const { data, error } = await supabase.from("space_invitations")
+    .select("id,group_id,inviter_id,space_name,created_at")
+    .eq("recipient_id", userId).order("created_at", { ascending: false });
+  if (error) throw error;
+  return data || [];
+}
+
+export async function respondSpaceInvitation(id, accept) {
+  const { error } = await supabase.rpc("respond_space_invitation", { p_id: id, p_accept: accept });
+  if (error) throw error;
 }
 
 export async function getSpaceMessages(groupId) {
