@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { supabase } from "./supabaseClient";
 import FounderDashboard from "./FounderDashboard";
 import SignupIntelligence from "./SignupIntelligence";
+import AdminQaPreview from "./AdminQaPreview";
 import "./signup-intelligence.css";
 import {
   ArrowLeft,
@@ -529,6 +530,9 @@ export default function Admin({ me, onBack }) {
         <button className={tab === "viewer" ? "active" : ""} onClick={() => setTab("viewer")}>
           <Eye size={15} /> Viewer
         </button>
+        <button className={tab === "qa-preview" ? "active" : ""} onClick={() => setTab("qa-preview")}>
+          <Eye size={15} /> Interactive QA
+        </button>
         <button className={tab === "announce" ? "active" : ""} onClick={() => setTab("announce")}>
           <Megaphone size={15} /> Announce
         </button>
@@ -543,6 +547,7 @@ export default function Admin({ me, onBack }) {
       <div className="admin-body">
         {tab === "growth" && <FounderDashboard />}
         {tab === "signups" && <SignupIntelligence />}
+        {tab === "qa-preview" && <AdminQaPreview />}
 
         {tab === "overview" && (
           <div className="stat-grid">
