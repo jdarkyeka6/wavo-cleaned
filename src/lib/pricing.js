@@ -1,11 +1,11 @@
-// Single source of truth for Wavo web pricing. Native iOS prices are read from StoreKit.
+// Single source of truth for WavoX web pricing. Native iOS prices are read from StoreKit.
 export const CURRENCY = 'AUD'
 
 export const PLANS = {
   standard: {
     id: 'standard',
     label: 'Premium',
-    name: 'Wavo Premium',
+    name: 'WavoX Premium',
     price: 4.99,
     priceAud: 4.99,
     priceLabel: '$4.99 AUD / month',
@@ -16,7 +16,7 @@ export const PLANS = {
   student: {
     id: 'student',
     label: 'Student',
-    name: 'Wavo Premium — Student',
+    name: 'WavoX Premium — Student',
     price: 3.49,
     priceAud: 3.49,
     priceLabel: '$3.49 AUD / month',
@@ -27,18 +27,18 @@ export const PLANS = {
   plus: {
     id: 'plus',
     label: 'Plus',
-    name: 'Wavo Plus',
+    name: 'WavoX Plus',
     price: 9.99,
     priceAud: 9.99,
     priceLabel: '$9.99 AUD / month',
-    blurb: 'Everything in Premium plus AI chat summaries, Ask Wavo and voice-note transcription.',
+    blurb: 'Everything in Premium plus AI chat summaries, Ask WavoX and voice-note transcription.',
     tier: 'plus',
     requiresStudentDeclaration: false,
   },
   pro: {
     id: 'pro',
     label: 'Pro',
-    name: 'Wavo Pro',
+    name: 'WavoX Pro',
     price: 19.99,
     priceAud: 19.99,
     priceLabel: '$19.99 AUD / month',
@@ -49,7 +49,7 @@ export const PLANS = {
   black: {
     id: 'black',
     label: 'Black',
-    name: 'Wavo Black',
+    name: 'WavoX Black',
     price: 99.99,
     priceAud: 99.99,
     priceLabel: '$99.99 AUD / month',

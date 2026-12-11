@@ -19,10 +19,10 @@ function friendlyAuthError(error, signup) {
   if (message.includes("invalid login")) return "Incorrect username or password.";
   if (message.includes("already registered") || message.includes("already exists")) return "That account already exists. Try logging in.";
   if (message.includes("password") && message.includes("weak")) return "Choose a stronger password.";
-  if (signup && message.includes("invalid_signup_birth_date")) return "Enter a valid date of birth. Wavo registration starts at age 8.";
+  if (signup && message.includes("invalid_signup_birth_date")) return "Enter a valid date of birth. WavoX registration starts at age 8.";
   if (signup && message.includes("guardian_acknowledgement_required")) return "Parent or guardian acknowledgement is required.";
   if (signup && (message.includes("duplicate key") || message.includes("unique constraint"))) return "An account with those details may already exist.";
-  if (signup && message.includes("database error")) return "Account creation failed. Check your date of birth and other details, then try again. If this continues, contact Wavo support.";
+  if (signup && message.includes("database error")) return "Account creation failed. Check your date of birth and other details, then try again. If this continues, contact WavoX support.";
 
   if (message.includes("rate limit")) return "Too many attempts. Try again later.";
   return "Something went wrong. Please try again.";
@@ -66,7 +66,7 @@ export default function AuthScreen({ onReady }) {
 
     if (!signup) {
       const identifier = loginIdentifier.trim().toLowerCase();
-      if (!identifier) return setNotice("Enter your Wavo username.");
+      if (!identifier) return setNotice("Enter your WavoX username.");
       setBusy(true);
       try {
         // All existing username-only accounts retain their @wavo.app auth identity.
@@ -186,10 +186,10 @@ export default function AuthScreen({ onReady }) {
         <div className="wavo-mark">W</div>
         <div className="auth-intro">
           <span className="eyebrow">YOUR PEOPLE, TOGETHER</span>
-          <h1>{signup ? "Make a Wavo account." : "Welcome back."}</h1>
+          <h1>{signup ? "Make a WavoX account." : "Welcome back."}</h1>
           <p className="muted">{signup
             ? "Create your account, verify an email for recovery and find your people."
-            : "Sign in with your Wavo username and password."}</p>
+            : "Sign in with your WavoX username and password."}</p>
         </div>
 
         <form onSubmit={submit} className="stack-form auth-form" noValidate>
@@ -224,12 +224,12 @@ export default function AuthScreen({ onReady }) {
                       {showGuardianReview && (
                         <div className="auth-parent-review-details">
                           <strong>For a parent or guardian</strong>
-                          <p>Your child wants to use Wavo, a messaging and social app that lets people share messages, posts, media and plans. Wavo stores account details and allows users to interact with each other.</p>
+                          <p>Your child wants to use WavoX, a messaging and social app that lets people share messages, posts, media and plans. WavoX stores account details and allows users to interact with each other.</p>
                           <p>Please review the <a href="/terms.html" target="_blank" rel="noreferrer">Terms of Service</a> and <a href="/privacy.html" target="_blank" rel="noreferrer">Privacy Policy</a> before deciding.</p>
                           <button type="button" className="auth-parent-review-confirm" onClick={() => { change("guardianApproved", true); setShowGuardianReview(false); }}>
                             I am the parent or guardian. I approve.
                           </button>
-                          <small>This records an acknowledgement on this device. Wavo cannot verify your identity from a button alone.</small>
+                          <small>This records an acknowledgement on this device. WavoX cannot verify your identity from a button alone.</small>
                         </div>
                       )}
                     </>
@@ -264,15 +264,15 @@ export default function AuthScreen({ onReady }) {
               </label>
               <label className="auth-agreement">
                 <input type="checkbox" checked={form.agreed} onChange={(event) => change("agreed", event.target.checked)} required />
-                <span>I agree to Wavo's <a href="/terms.html" target="_blank" rel="noreferrer">Terms</a> and <a href="/privacy.html" target="_blank" rel="noreferrer">Privacy Policy</a>.</span>
+                <span>I agree to WavoX's <a href="/terms.html" target="_blank" rel="noreferrer">Terms</a> and <a href="/privacy.html" target="_blank" rel="noreferrer">Privacy Policy</a>.</span>
               </label>
               {errors.agreed && <small className="auth-field-error">{errors.agreed}</small>}
-              <p className="auth-age-note">Wavo is designed for ages 8+. Ages 8–11 are asked to show signup to a parent or guardian. On-device acknowledgement is not independent identity verification.</p>
+              <p className="auth-age-note">WavoX is designed for ages 8+. Ages 8–11 are asked to show signup to a parent or guardian. On-device acknowledgement is not independent identity verification.</p>
             </>
           ) : (
             <>
               <label>Username
-                <input value={loginIdentifier} onChange={(event) => { setLoginIdentifier(event.target.value); setNotice(""); }} autoCapitalize="none" autoCorrect="off" autoComplete="username" placeholder="Your Wavo username" required />
+                <input value={loginIdentifier} onChange={(event) => { setLoginIdentifier(event.target.value); setNotice(""); }} autoCapitalize="none" autoCorrect="off" autoComplete="username" placeholder="Your WavoX username" required />
               </label>
               <label>Password
                 <input type="password" autoComplete="current-password" value={loginPassword} onChange={(event) => { setLoginPassword(event.target.value); setNotice(""); }} required />
@@ -280,7 +280,7 @@ export default function AuthScreen({ onReady }) {
             </>
           )}
           {notice && <div className="form-note" role={signup ? "alert" : "status"}>{notice}</div>}
-          <button className="primary-btn" disabled={busy} type="submit">{busy ? "Working…" : signup ? "Create my account" : "Enter Wavo"}</button>
+          <button className="primary-btn" disabled={busy} type="submit">{busy ? "Working…" : signup ? "Create my account" : "Enter WavoX"}</button>
         </form>
         <button className="text-btn" onClick={() => { setNotice(""); setErrors({}); navigate(signup ? "/login" : "/signup"); }}>{signup ? "Already have an account? Log in" : "New here? Create an account"}</button>
       </section>
