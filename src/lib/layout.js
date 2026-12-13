@@ -53,7 +53,7 @@ function applyViewportVars(root) {
 
   // When the keyboard is open, follow the visual viewport so composers sit
   // immediately above it. Otherwise, own exactly the drawable app viewport.
-  const height = keyboardOpen ? visibleViewportHeight : currentViewportHeight
+  const height = keyboardOpen ? Math.max(1, visualHeight) : currentViewportHeight
   const keyboard = keyboardOpen ? keyboardOverlap : 0
 
   root.style.setProperty('--wavo-viewport-width', `${visualWidth}px`)
