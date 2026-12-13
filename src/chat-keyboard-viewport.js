@@ -27,6 +27,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && !window[
     const keyboardOpen = focused && keyboardShrink > 80
     const offsetTop = keyboardOpen ? Math.max(0, Math.round(viewport?.offsetTop || 0)) : 0
 
+    root.style.setProperty('--wavo-chat-visible-height', `${Math.max(1, height)}px`)
     root.style.setProperty('--wavo-chat-viewport-offset-top', `${offsetTop}px`)
     root.dataset.wavoChatKeyboard = keyboardOpen ? 'open' : 'closed'
 
