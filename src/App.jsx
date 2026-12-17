@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useSyncExternalStore, useLayoutEffect, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   Bell,
@@ -606,7 +606,17 @@ function SpacesScreen({ spaces, invitations = [], friends = [], selectedSpace, s
   );
 }
 
+function subscribeToLayout(refresh) {
+  window.addEventListener("wavo:ui-mode", refresh);
+  return () => window.removeEventListener("wavo:ui-mode", refresh);
+}
+
+function hasTabletLayout() {
+  return document.documentElement.hasAttribute("data-wavo-tablet");
+}
+
 function InboxScreen({ friends, requests, invitations = [], selectedFriend, setSelectedFriend, messages, messageText, setMessageText, sendMessage, userId, actions, nicknames = {} }) {
+  const tablet = useSyncExternalStore(subscribeToLayout, hasTabletLayout, () => false);
   const [search, setSearch] = useState("");
   const [results, setResults] = useState([]);
   const [searching, setSearching] = useState(false);
@@ -619,12 +629,30 @@ function InboxScreen({ friends, requests, invitations = [], selectedFriend, setS
   }
 
   if (selectedFriend) {
-    return <ConversationExperience
+    return <>
+      {tablet && friends.length > 0 && <nav className="tablet-inbox" aria-label="Direct messages">
+        <h2>Messages</h2>
+        {friends.map(friend => (
+          <button type="button" key={friend.id}
+            aria-current={friend.id === selectedFriend.id ? "true" : undefined}
+            onClick={() => {
+              if (friend.id === selectedFriend.id) return;
+              const key = `dm:${[userId, friend.id].sort().join("_")}`;
+              setMessageText(getDraft(userId, key));
+              actions.openFriend(friend);
+            }}>
+            <Avatar profile={friend} size="sm" />
+            <strong>{nicknames[friend.id] || friend.username}</strong>
+          </button>
+        ))}
+      </nav>}
+      <ConversationExperience key={selectedFriend.id}
       kind="dm" friend={selectedFriend} userId={userId} messages={messages}
       messageText={messageText} setMessageText={setMessageText} sendMessage={sendMessage}
       onBack={() => setSelectedFriend(null)} onTools={() => actions.openChatTools("dm", selectedFriend)}
       name={nicknames[selectedFriend.id] || selectedFriend.username} Avatar={Avatar}
-    />;
+      />
+    </>;
   }
 
   return (
@@ -786,6 +814,10 @@ export default function App() {
   const [selectedSpace, setSelectedSpace] = useState(null);
   const [messages, setMessages] = useState([]);
   const [messageText, setMessageText] = useState("");
+  const draftOwner = useRef(null);
+  const conversation = selectedFriend ? `dm:${selectedFriend.id}` : selectedSpace ? `space:${selectedSpace.id}` : null;
+  const currentConversation = useRef(null);
+  useLayoutEffect(() => { currentConversation.current = conversation; }, [conversation]);
   const [toast, setToast] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const [online, setOnline] = useState(() => typeof navigator === "undefined" ? true : navigator.onLine);
@@ -841,30 +873,32 @@ export default function App() {
     if (userId && (tab === "spaces" || tab === "inbox")) refresh();
   }, [userId, tab]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!userId || !selectedFriend) { setMessages([]); return; }
     const chatId = [userId, selectedFriend.id].sort().join("_");
     const cacheKey = `dm:${chatId}`;
     const cached = loadCachedMessages(userId, cacheKey);
-    if (cached.length) setMessages(cached);
+    setMessages(cached);
+    let active = true;
     setMessageText(getDraft(userId, cacheKey));
     markDmRead(userId, selectedFriend.id).catch(() => {});
-    const load = () => getDmMessages(userId, selectedFriend.id).then((r) => { setMessages(r.messages); cacheMessages(userId, cacheKey, r.messages); }).catch(() => {});
+    const load = () => getDmMessages(userId, selectedFriend.id).then((r) => { if (!active) return; setMessages(r.messages); cacheMessages(userId, cacheKey, r.messages); }).catch(() => {});
     load();
     const channel = supabase.channel(`wavo-dm:${chatId}`).on("postgres_changes", { event: "*", schema: "public", table: "messages", filter: `chat_id=eq.${chatId}` }, load).subscribe();
-    return () => { supabase.removeChannel(channel); };
+    return () => { active = false; supabase.removeChannel(channel); };
   }, [userId, selectedFriend]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!selectedSpace) { if (!selectedFriend) setMessages([]); return; }
     const cacheKey = `space:${selectedSpace.id}`;
     const cached = loadCachedMessages(userId, cacheKey);
-    if (cached.length) setMessages(cached);
+    setMessages(cached);
+    let active = true;
     setMessageText(getDraft(userId, cacheKey));
-    const load = () => getSpaceMessages(selectedSpace.id).then((rows) => { setMessages(rows); cacheMessages(userId, cacheKey, rows); }).catch(() => {});
+    const load = () => getSpaceMessages(selectedSpace.id).then((rows) => { if (!active) return; setMessages(rows); cacheMessages(userId, cacheKey, rows); }).catch(() => {});
     load();
     const channel = supabase.channel(`wavo-space:${selectedSpace.id}`).on("postgres_changes", { event: "*", schema: "public", table: "group_messages", filter: `group_id=eq.${selectedSpace.id}` }, load).subscribe();
-    return () => { supabase.removeChannel(channel); };
+    return () => { active = false; supabase.removeChannel(channel); };
   }, [selectedSpace, userId]);
 
   // Premium chat widgets now refresh on navigation instead of polling
@@ -877,7 +911,10 @@ export default function App() {
   useEffect(() => {
     if (!userId) return;
     const key = selectedFriend ? `dm:${[userId, selectedFriend.id].sort().join("_")}` : selectedSpace ? `space:${selectedSpace.id}` : null;
-    if (key) setDraft(userId, key, messageText);
+    // The first render after navigation can still hold the previous chat's text.
+    const owner = key && `${userId}:${key}`;
+    if (key && draftOwner.current === owner) setDraft(userId, key, messageText);
+    draftOwner.current = owner;
   }, [messageText, selectedFriend?.id, selectedSpace?.id, userId]);
 
   useEffect(() => {
@@ -974,7 +1011,8 @@ export default function App() {
         } catch (storageError) { setToast(storageError.message); }
       }
       setMessages((prev) => prev.filter((m) => m.id !== id));
-      setMessageText(content);
+      if (currentConversation.current === conversation) setMessageText(content);
+      else setDraft(userId, kind === "dm" ? `dm:${[userId, targetId].sort().join("_")}` : `space:${targetId}`, content);
       setToast("Message not sent. Please retry.");
       return false;
     }
