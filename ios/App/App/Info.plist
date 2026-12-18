@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-        <string>Wavo</string>
+        <string>WavoX</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -50,11 +50,11 @@
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>Wavo needs your camera when you choose to make a video call.</string>
+	<string>WavoX needs your camera when you choose to make a video call.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Wavo needs your microphone when you choose to send voice notes or make voice and video calls.</string>
+	<string>WavoX needs your microphone when you choose to send voice notes or make voice and video calls.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Wavo uses your location only when you choose to share your arrival or location with people you select.</string>
+	<string>WavoX uses your location only when you choose to share your arrival or location with people you select.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>remote-notification</string>

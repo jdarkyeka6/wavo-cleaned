@@ -92,7 +92,7 @@ export default function Premium({
         </button>
         <div className="premium-head">
           <Star size={22} />
-          <h2>Wavo Premium</h2>
+          <h2>WavoX Premium</h2>
           <p>{formatMonthly(chosen.price)}. Keeps the lights on.</p>
         </div>
         {/* Show the thing, don't describe it */}

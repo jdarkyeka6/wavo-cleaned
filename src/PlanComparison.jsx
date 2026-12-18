@@ -16,8 +16,8 @@ const FEATURES = [
   ['Message effects + animated reactions', false, true, true, true, true],
   ['Chat folders + advanced search', false, true, true, true, true],
   ['Recurring messages + streak protection', false, true, true, true, true],
-  ['Wavo Labs', false, true, true, true, true],
-  ['AI chat summaries + Ask Wavo', false, false, true, true, true],
+  ['WavoX Labs', false, true, true, true, true],
+  ['AI chat summaries + Ask WavoX', false, false, true, true, true],
   ['Voice-note transcription', false, false, true, true, true],
   ['Space analytics + advanced roles', false, false, false, true, true],
   ['Scheduled Space announcements', false, false, false, true, true],
@@ -106,9 +106,9 @@ export default function PlanComparison() {
           <header className="wpc-modal-head">
             <div className="wpc-title-icon"><Crown size={20} /></div>
             <div>
-              <span>WAVO PLANS</span>
+              <span>WAVOX PLANS</span>
               <h2 id="wpc-title">Pick your level</h2>
-              <p>Free is already full Wavo. Paid plans add customisation, AI, power tools and an optional luxury supporter tier.</p>
+              <p>Free is already full WavoX. Paid plans add customisation, AI, power tools and an optional luxury supporter tier.</p>
             </div>
             <button className="wpc-close" type="button" aria-label="Close comparison" onClick={() => setOpen(false)}><X size={19} /></button>
           </header>

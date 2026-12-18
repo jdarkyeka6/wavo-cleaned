@@ -2,10 +2,10 @@ import { useLocation } from 'react-router-dom'
 import { isNativeApp } from './lib/platform'
 
 const PUBLIC_PAGES = {
-  '/': "Wavo — your group chat can't make a plan",
-  '/signup': 'Create an account — Wavo',
-  '/login': 'Log in — Wavo',
-  '/support': 'Support — Wavo',
+  '/': "WavoX — your group chat can't make a plan",
+  '/signup': 'Create an account — WavoX',
+  '/login': 'Log in — WavoX',
+  '/support': 'Support — WavoX',
 }
 
 // React 19 hoists these tags into <head> and removes them on route changes.

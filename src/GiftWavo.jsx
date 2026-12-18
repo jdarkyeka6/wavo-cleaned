@@ -27,7 +27,7 @@ export default function GiftWavo() {
     setBusy(true); setNotice('')
     try {
       const {data:{session}} = await supabase.auth.getSession()
-      if (!session) throw new Error('Sign in to your Wavo account first.')
+      if (!session) throw new Error('Sign in to your WavoX account first.')
       const response = await fetch('/api/gift',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},body:JSON.stringify({action,plan,months,code,sessionId,discountCode:discountCode.trim().toUpperCase()})})
       const result = await response.json()
       if (!response.ok) throw new Error(result.error || 'Gift request failed.')
@@ -39,7 +39,7 @@ export default function GiftWavo() {
   }
   if (isNativeApp) return null
   return <main className="auth-page"><section className="auth-card" style={{maxWidth:580}}>
-    <a href="/profile">Back to Wavo</a><h1>🎁 Gift Wavo</h1>
+    <a href="/profile">Back to WavoX</a><h1>🎁 Gift WavoX</h1>
     <p>Give someone a paid membership. One payment, no automatic renewal.</p>
     {!enabled && <><p role="status">Founder-only checkout test. Public gift purchases are not enabled.</p><button type="button" disabled={busy} onClick={()=>changeDiscountCode('TEST')}>Use founder test (A$0.50)</button></>}
     <label>Membership <select value={plan} onChange={e=>setPlan(e.target.value)}><option value="standard">Premium</option><option value="pro">Pro</option></select></label>

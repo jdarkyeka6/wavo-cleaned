@@ -57,7 +57,7 @@ function Person({ person, small = false }) {
   return (
     <span className={small ? 'wt-person wt-person-small' : 'wt-person'}>
       <span className="wt-avatar">{person?.avatar_url ? <img src={person.avatar_url} alt="" /> : initials(person?.username)}</span>
-      <span>{person?.username || 'Wavo user'}</span>
+      <span>{person?.username || 'WavoX user'}</span>
     </span>
   )
 }
@@ -213,16 +213,16 @@ export default function WavoTogether() {
 
   return (
     <>
-      <button className="wt-launcher" onClick={() => setOpen(true)} aria-label="Open Wavo Together">
+      <button className="wt-launcher" onClick={() => setOpen(true)} aria-label="Open WavoX Together">
         <Sparkles size={18} /><span>Together</span>
         {incomingKnocks.length > 0 && <b>{incomingKnocks.length}</b>}
       </button>
 
       {open && (
-        <div className="wt-layer" role="dialog" aria-modal="true" aria-label="Wavo Together">
+        <div className="wt-layer" role="dialog" aria-modal="true" aria-label="WavoX Together">
           <div className="wt-sheet">
             <header className="wt-head">
-              <div><span className="wt-kicker">WAVO TOGETHER</span><h2>Actually do stuff.</h2></div>
+              <div><span className="wt-kicker">WAVOX TOGETHER</span><h2>Actually do stuff.</h2></div>
               <div className="wt-head-actions">
                 <button onClick={() => load()} aria-label="Refresh"><RefreshCw size={18} /></button>
                 <button onClick={() => setOpen(false)} aria-label="Close"><X size={20} /></button>
@@ -364,7 +364,7 @@ export default function WavoTogether() {
 
               {tab === 'recap' && (
                 <>
-                  <section className="wt-hero-card"><div><span className="wt-kicker">PRIVATE WEEKLY RECAP</span><h3>Your Wavo week.</h3><small>Only activity Wavo already needs for these features.</small></div><Trophy size={30} /></section>
+                  <section className="wt-hero-card"><div><span className="wt-kicker">PRIVATE WEEKLY RECAP</span><h3>Your WavoX week.</h3><small>Only activity WavoX already needs for these features.</small></div><Trophy size={30} /></section>
                   <div className="wt-stats"><div><Phone /><strong>{weekCalls}</strong><span>calls ended</span></div><div><CalendarDays /><strong>{weekCome}</strong><span>Come? yeses</span></div><div><Hand /><strong>{weekKnocks}</strong><span>knocks sent</span></div><div><Gamepad2 /><strong>{weekGames}</strong><span>games finished</span></div></div>
                   <section className="wt-card">
                     <div className="wt-section-title"><div><Clock3 size={18} /><strong>Recent calls</strong></div><span>continuity, not recordings</span></div>

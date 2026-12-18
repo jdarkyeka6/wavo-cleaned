@@ -10,7 +10,7 @@ const STORAGE_VERSION = 1;
 
 const welcome = {
   role: "assistant",
-  content: "Hi, I’m Wavo Support AI. Ask me about Wavo accounts, features, bugs, notifications, Premium, safety, or troubleshooting. If I’m not sure, I’ll tell you instead of making something up.",
+  content: "Hi, I’m WavoX Support AI. Ask me about WavoX accounts, features, bugs, notifications, Premium, safety, or troubleshooting. If I’m not sure, I’ll tell you instead of making something up.",
 };
 
 const freshMessages = () => [{ ...welcome }];
@@ -269,7 +269,7 @@ export default function SupportPage() {
   if (!ready) {
     return (
       <div className="support-shell support-centered">
-        <div className="support-loading">Opening Wavo Support…</div>
+        <div className="support-loading">Opening WavoX Support…</div>
       </div>
     );
   }
@@ -279,11 +279,11 @@ export default function SupportPage() {
       <div className="support-shell support-centered">
         <div className="support-login-card">
           <div className="support-mark"><Bot size={28} /></div>
-          <h1>Wavo Support</h1>
+          <h1>WavoX Support</h1>
           <p>Need help? Email <a href="mailto:contact@builtbyjake.site">contact@builtbyjake.site</a>.</p>
-          <p>Sign in to use Wavo Support AI. Signing in helps protect the service from spam and apply fair usage limits.</p>
+          <p>Sign in to use WavoX Support AI. Signing in helps protect the service from spam and apply fair usage limits.</p>
           <p><a href="/privacy.html">Privacy Policy</a> · <a href="/terms.html">Terms</a></p>
-          <a className="support-primary" href="/">Back to Wavo</a>
+          <a className="support-primary" href="/">Back to WavoX</a>
         </div>
       </div>
     );
@@ -294,8 +294,8 @@ export default function SupportPage() {
       <div className="support-shell support-centered">
         <div className="support-login-card">
           <div className="support-mark"><ShieldCheck size={28} /></div>
-          <h1>Before using Wavo Support AI</h1>
-          <p>Wavo Support AI uses <strong>OpenAI</strong> to process the support message you send and recent Support conversation context so it can generate a reply.</p>
+          <h1>Before using WavoX Support AI</h1>
+          <p>WavoX Support AI uses <strong>OpenAI</strong> to process the support message you send and recent Support conversation context so it can generate a reply.</p>
           <p>Do not include passwords, payment details, addresses, phone numbers, or other sensitive personal information.</p>
           <p>Nothing is sent to OpenAI from Support AI until you choose Continue.</p>
           <button
@@ -317,11 +317,11 @@ export default function SupportPage() {
   return (
     <main className="support-shell" data-support-page="ai">
       <header className="support-topbar">
-        <a href="/" className="support-back" aria-label="Back to Wavo"><ArrowLeft size={20} /></a>
+        <a href="/" className="support-back" aria-label="Back to WavoX"><ArrowLeft size={20} /></a>
         <div className="support-title-row">
           <div className="support-mark"><Bot size={20} /></div>
           <div>
-            <strong>Wavo Support</strong>
+            <strong>WavoX Support</strong>
             <span>AI help · usually instant</span>
           </div>
         </div>
@@ -386,7 +386,7 @@ export default function SupportPage() {
           {sending && (
             <div className="support-row is-ai">
               <div className="support-avatar"><Bot size={17} /></div>
-              <div className="support-bubble support-thinking" aria-label="Wavo Support AI is thinking">
+              <div className="support-bubble support-thinking" aria-label="WavoX Support AI is thinking">
                 <i></i><i></i><i></i>
               </div>
             </div>
@@ -395,13 +395,13 @@ export default function SupportPage() {
       </section>
 
       <footer className="support-compose-wrap">
-        <div className="support-compose" role="group" aria-label="Ask Wavo Support">
+        <div className="support-compose" role="group" aria-label="Ask WavoX Support">
           <textarea
             ref={inputRef}
             value={text}
             onChange={(event) => setText(event.target.value.slice(0, 2000))}
             onKeyDown={handleKeyDown}
-            placeholder="Ask Wavo Support…"
+            placeholder="Ask WavoX Support…"
             rows={1}
             disabled={Boolean(sendingTabId)}
           />
