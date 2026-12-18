@@ -1,0 +1,17 @@
+import { profile, friends, spaces, privacy, messages, reject } from "./fixtures.js";
+export const getProfile=async()=>({...profile});
+export const getFriends=async()=>friends.map(f=>({...f}));
+export const getSpaces=async()=>spaces.map(s=>({...s}));
+export const getPrivacySettings=async()=>({...privacy});
+export const getDmMessages=async(_id,friendId)=>({messages:messages(friends.find(f=>f.id===friendId)||friends[0])});
+export const getSpaceMessages=async()=>messages();
+export const searchProfiles=async term=>friends.filter(f=>f.username.toLowerCase().includes(String(term).toLowerCase()));
+export const getIncomingFriendRequests=async()=>[];
+export const getSpaceInvitations=async()=>[];
+export const getPosts=async()=>[];
+export const getWaves=async()=>[];
+export const getPlans=async()=>[];
+export const getPolls=async()=>[];
+export const getActivities=async()=>[];
+export const getActiveLocationShares=async()=>[];
+export const createActivity=reject, createPlan=reject, createPoll=reject, createPost=reject, createSpace=reject, createWave=reject, reactToWave=reject, reactToPost=reject, deletePost=reject, respondFriendRequest=reject, respondSpaceInvitation=reject, sendDmMessage=reject, sendFriendRequest=reject, sendSpaceMessage=reject, setRsvp=reject, sharePlanLocation=reject, stopAllLocationSharing=reject, updatePrivacySettings=reject, votePoll=reject;
