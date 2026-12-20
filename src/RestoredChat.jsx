@@ -14,11 +14,6 @@ import {
 import { supabase } from "./supabaseClient";
 import VoiceNote from "./VoiceNote";
 import {
-  DRIVE_HARD_MAX_BYTES,
-  deleteDriveAttachment,
-  uploadDriveAttachment,
-} from "./driveUploads";
-import {
   MAX_MS,
   formatDuration,
   useVoiceRecorder,
@@ -28,7 +23,9 @@ import "./restored-chat.css";
 
 const GIPHY_API_KEY = import.meta.env.VITE_GIPHY_API_KEY;
 const TIDETRACTS_URL = import.meta.env.VITE_TIDETRACTS_URL || "https://tidetracts.lol";
-const MAX_SUPABASE_FILE_BYTES = 25 * 1024 * 1024;
+// Chat attachments are stored in Supabase Storage ("chat-files"). 50 MB is
+// the largest single file the Supabase free plan accepts.
+const MAX_ATTACHMENT_BYTES = 50 * 1024 * 1024;
 
 function safeFileName(name) {
   return String(name || "attachment").replace(/[^\w.-]/g, "_");
@@ -179,7 +176,7 @@ export function ChatComposer({ userId, friend = null, space = null, value, onCha
     if (!images.length) return;
     event.preventDefault();
     if (busy) { setError("Please finish the current upload first."); return; }
-    const valid = images.filter((file) => file.size > 0 && file.size <= MAX_SUPABASE_FILE_BYTES);
+    const valid = images.filter((file) => file.size > 0 && file.size <= MAX_ATTACHMENT_BYTES);
     const remaining = Math.max(0, 20 - droppedFiles.length);
     const accepted = valid.slice(0, remaining).map((file) => {
       if (file.name) return file;
@@ -190,7 +187,7 @@ export function ChatComposer({ userId, friend = null, space = null, value, onCha
       setDroppedFiles((current) => [...current, ...accepted].slice(0, 20));
       setToolsOpen(false);
     }
-    setError(valid.length !== images.length ? "Images must be non-empty and no larger than 25 MB." :
+    setError(valid.length !== images.length ? "Images must be non-empty and no larger than 50 MB." :
       valid.length > remaining ? "You can attach up to 20 files at once." : "");
   }
 
@@ -201,8 +198,7 @@ export function ChatComposer({ userId, friend = null, space = null, value, onCha
     try {
       for (const file of droppedFiles) {
         const type = file.type.startsWith("image/") ? "image" : "file";
-        if (type === "image" && file.size > MAX_SUPABASE_FILE_BYTES) throw new Error("Images are limited to 25 MB.");
-        if (type === "file" && file.size > DRIVE_HARD_MAX_BYTES) throw new Error("Files are limited to 500 MB.");
+        if (file.size > MAX_ATTACHMENT_BYTES) throw new Error(`${file.name} is over the 50 MB limit.`);
         await uploadBlob(file, file.name, type);
         setDroppedFiles((current) => current.filter((item) => item !== file));
       }
@@ -260,24 +256,8 @@ export function ChatComposer({ userId, friend = null, space = null, value, onCha
       throw new Error("Attachments need an internet connection.");
     }
 
-    if (type === "file") {
-      try {
-        const stored = await uploadDriveAttachment(blob);
-        try {
-          await insertMedia(stored.url, "file", fileName, durationMs);
-        } catch (insertError) {
-          await deleteDriveAttachment(stored.fileId).catch(() => {});
-          throw insertError;
-        }
-        return;
-      } catch (driveError) {
-        // Keep today's <=25 MB path working until the one-time Google OAuth
-        // credentials are connected in production. Larger files never fall
-        // back because Supabase Storage is not the backing store for them.
-        if (driveError?.code !== "DRIVE_NOT_CONFIGURED" || blob.size > MAX_SUPABASE_FILE_BYTES) {
-          throw driveError;
-        }
-      }
+    if (blob.size > MAX_ATTACHMENT_BYTES) {
+      throw new Error("Attachments can be up to 50 MB.");
     }
 
     const folder = friend ? chatId : `group_${space.id}`;
@@ -319,12 +299,8 @@ export function ChatComposer({ userId, friend = null, space = null, value, onCha
     if (!file) return;
 
     const type = file.type.startsWith("image/") ? "image" : "file";
-    if (type === "image" && file.size > MAX_SUPABASE_FILE_BYTES) {
-      setError("Images are currently limited to 25 MB.");
-      return;
-    }
-    if (type === "file" && file.size > DRIVE_HARD_MAX_BYTES) {
-      setError("Wavo files top out at 500 MB.");
+    if (file.size > MAX_ATTACHMENT_BYTES) {
+      setError("Files and images can be up to 50 MB.");
       return;
     }
 
@@ -481,7 +457,7 @@ export function ChatComposer({ userId, friend = null, space = null, value, onCha
           <div className="composer-plus-head"><strong>Add to chat</strong><button type="button" onClick={() => setToolsOpen(false)} aria-label="Close add menu"><X size={17} /></button></div>
           <div className="composer-plus-grid">
             <button type="button" onClick={() => mediaInputRef.current?.click()} disabled={busy}><span className="plus-tile-icon"><Images size={20} /></span><span><strong>Photo or video</strong><small>Share from this device</small></span></button>
-            <button type="button" onClick={() => fileInputRef.current?.click()} disabled={busy}><span className="plus-tile-icon"><FileIcon size={20} /></span><span><strong>File</strong><small>Up to 500 MB on Pro</small></span></button>
+            <button type="button" onClick={() => fileInputRef.current?.click()} disabled={busy}><span className="plus-tile-icon"><FileIcon size={20} /></span><span><strong>File</strong><small>Up to 50 MB</small></span></button>
             <button type="button" onClick={openGifPicker} disabled={busy}><span className="plus-tile-icon"><ImageIcon size={20} /></span><span><strong>GIF</strong><small>Search GIPHY</small></span></button>
             <button type="button" className="tidetracts-plus-tile" onClick={openTideTracts} disabled={busy}><span className="plus-tile-icon"><FileText size={20} /></span><span><strong>TideTracts</strong><small>Create a contract to sign</small></span></button>
           </div>
