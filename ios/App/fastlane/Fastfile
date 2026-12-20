@@ -39,6 +39,7 @@ platform :ios do
     )
 
     require "spaceship"
+    require "time"
 
     live_bundle = Spaceship::ConnectAPI::BundleId.find(LIVE_ACTIVITY_IDENTIFIER)
     unless live_bundle
@@ -68,7 +69,31 @@ platform :ios do
       keychain_password: keychain_pw
     }
 
-    # Never revoke another distribution certificate automatically during a release.
+    # Every CI run creates a fresh Distribution certificate on a throwaway Mac,
+    # and its private key is lost when the run ends. Apple only allows a few, so
+    # old ones pile up and block the next build. Revoke them first. Shipped and
+    # TestFlight builds are not affected by revoking. Certificates made in the
+    # last 3 hours are kept in case another app's build is using one right now.
+    recent_cutoff = Time.now + (365 * 24 * 3600) - (3 * 3600)
+    Spaceship::ConnectAPI::Certificate.all.each do |certificate|
+      type = certificate.certificate_type
+      next unless [
+        Spaceship::ConnectAPI::Certificate::CertificateType::DISTRIBUTION,
+        Spaceship::ConnectAPI::Certificate::CertificateType::IOS_DISTRIBUTION
+      ].include?(type)
+      expires = Time.parse(certificate.expiration_date.to_s) rescue nil
+      if expires && expires > recent_cutoff
+        UI.message("Keeping recent certificate #{certificate.id} (expires #{expires})")
+        next
+      end
+      UI.message("Revoking old CI certificate #{certificate.id} (#{certificate.display_name}, expires #{expires})")
+      begin
+        certificate.delete!
+      rescue StandardError => e
+        UI.important("Could not revoke #{certificate.id}: #{e.message}")
+      end
+    end
+
     cert(**cert_args)
 
     sigh(
