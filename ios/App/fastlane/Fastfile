@@ -103,8 +103,8 @@ platform :ios do
       targets: ["WavoLiveActivity"]
     )
 
-    # Version 1.1 has already been approved, so new TestFlight uploads use the 1.2 train.
-    marketing_version = "1.2"
+    # Version 1.2 has already been approved, so new TestFlight uploads use the 1.3 train.
+    marketing_version = "1.3"
     latest_build = latest_testflight_build_number(
       api_key: api_key,
       app_identifier: APP_IDENTIFIER,
