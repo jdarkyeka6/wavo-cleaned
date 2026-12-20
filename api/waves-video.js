@@ -71,7 +71,9 @@ export default async function handler(req, res) {
   if (!/^[0-9a-f-]{36}$/i.test(clipId)) return send(res, 400, { error: "Invalid clip" });
 
   const auth = String(req.headers.authorization || "");
-  const userToken = auth.startsWith("Bearer ") ? auth.slice(7).trim() : String(req.query?.token || "").trim();
+  // Tokens are only read from the Authorization header. A token in the query
+  // string ends up in logs, history and Referer headers.
+  const userToken = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
 
   const supabaseUrl = process.env.SUPABASE_URL;
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;

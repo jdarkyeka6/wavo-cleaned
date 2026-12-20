@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { trustedMediaUrl } from "./lib/trustedMedia.js";
 import { supabase } from "./supabaseClient";
 import FounderDashboard from "./FounderDashboard";
 import SignupIntelligence from "./SignupIntelligence";
@@ -481,7 +482,7 @@ export default function Admin({ me, onBack }) {
                 return (
                   <div key={m.id} className={`va-bubble-wrap ${mine ? "mine" : "theirs"}`}>
                     <div className="va-bubble">
-                      {m.type === "image" ? (
+                      {m.type === "image" && trustedMediaUrl(m.content, "image") ? (
                         <img className="msg-image" src={m.content} alt="GIF" loading="lazy" />
                       ) : (
                         <p>{m.content}</p>

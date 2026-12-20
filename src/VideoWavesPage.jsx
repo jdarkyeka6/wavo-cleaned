@@ -293,13 +293,8 @@ function VideoCard({ post, userId, active, muted, setMuted, onLike, onShare, onR
     setLoadingMedia(true)
     setPlaying(false)
     if (curated && post.video_provider === 'google_drive') {
-      const { data, error } = await supabase.auth.refreshSession()
-      if (error || !data.session?.access_token) {
-        setMediaError('Your session expired. Sign in again to watch this video.')
-        return
-      }
       const origin = isNativeApp ? 'https://wavowaves.lol' : ''
-      setPlaybackUrl(`${origin}/api/waves-video?id=${encodeURIComponent(post.id)}&token=${encodeURIComponent(data.session.access_token)}`)
+      setPlaybackUrl(`${origin}/api/waves-video?id=${encodeURIComponent(post.id)}&retry=${Date.now()}`)
     }
     setRetryIndex((value) => value + 1)
   }

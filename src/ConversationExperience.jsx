@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { trustedMediaUrl } from './lib/trustedMedia.js'
 import { ChevronLeft, CornerDownRight, Info, Link2, Pin, Search, Send, X, PanelRightClose, PanelRightOpen, FileText, Image as ImageIcon } from 'lucide-react'
 import { supabase } from './supabaseClient'
 import { markDmRead } from './uxData'
@@ -50,8 +51,8 @@ function InfoPanel({ name, messages, pins, onClose, onJump, onUnpin }) {
   const [tab, setTab] = useState('pinned')
   const [search, setSearch] = useState('')
   const pinned = messages.filter((m) => pins.has(m.id))
-  const files = messages.filter((m) => m.type === 'file')
-  const media = messages.filter((m) => m.type === 'image')
+  const files = messages.filter((m) => m.type === 'file' && trustedMediaUrl(m.content, 'file'))
+  const media = messages.filter((m) => m.type === 'image' && trustedMediaUrl(m.content, 'image'))
   const links = messages.flatMap((m) => safeLinks(m.content).map((href) => ({ href, id: m.id })))
   const hits = messages.filter((m) => String(m.content || '').toLowerCase().includes(search.trim().toLowerCase()))
   return <aside className="wavo-info-panel" role="dialog" aria-label={`Conversation information for ${name}`}>

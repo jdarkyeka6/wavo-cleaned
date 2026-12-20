@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { trustedMediaUrl } from "./lib/trustedMedia.js";
 import { Search, WifiOff, X, Pin, Clock3, Image as ImageIcon, CalendarClock, UserRoundPen, BellOff, Sparkles, ChevronRight, Flag, Ban, Repeat2, Bot, Mic2, SlidersHorizontal } from "lucide-react";
 import { getUxPrefs, updateUxPrefs } from "./offline";
 import { supabase } from "./supabaseClient";
@@ -126,7 +127,7 @@ export function ChatTools({ open, onClose, target, kind, messages, pinned, nickn
     if (premium && cutoff && new Date(m.created_at).getTime() < cutoff) return false;
     return true;
   });
-  const media = (messages || []).filter((m) => ["image","video","file","audio"].includes(m.type) || m.file_url);
+  const media = (messages || []).filter((m) => (["image","video","file","audio"].includes(m.type) || m.file_url) && trustedMediaUrl(m.type === "image" ? (m.content || m.file_url) : (m.file_url || m.content), m.type === "image" ? "image" : "file"));
 
   async function reportUser() {
     if (!me || kind !== "dm" || !reportReason.trim()) return;

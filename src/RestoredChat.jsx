@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { trustedMediaUrl } from "./lib/trustedMedia.js";
 import {
   File as FileIcon,
   FileText,
@@ -93,6 +94,12 @@ export function MessageContent({ message, mine = false }) {
         </span>
       </a>
     );
+  }
+
+  if (message?.type === "audio" || message?.type === "image" || message?.type === "file") {
+    if (!trustedMediaUrl(message.content, message.type === "image" ? "image" : "file")) {
+      return <span className="chat-untrusted-media">Attachment unavailable</span>;
+    }
   }
 
   if (message?.type === "audio") {

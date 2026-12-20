@@ -37,6 +37,11 @@ function normaliseUsername(value: unknown) {
   return username;
 }
 
+// Usernames are matched case-insensitively, so % and _ must not act as wildcards.
+function escapeIlike(value: string) {
+  return value.replace(/([\\%_])/g, "\\$1");
+}
+
 function passwordOkay(value: unknown) {
   const password = String(value || "");
   return password.length >= 8 && password.length <= 128;
@@ -170,7 +175,7 @@ Deno.serve(async (req: Request) => {
     const { data: profile } = await admin
       .from("profiles")
       .select("id,username")
-      .ilike("username", username)
+      .ilike("username", escapeIlike(username))
       .limit(1)
       .maybeSingle();
 

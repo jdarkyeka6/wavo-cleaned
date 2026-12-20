@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { trustedMediaUrl } from "./lib/trustedMedia.js";
 import {
   X,
   Pin,
@@ -117,7 +118,7 @@ export function ProfileCardModal({
 }
 
 export function MediaViewer({ media, activeId, onClose }) {
-  const items = useMemo(() => (media || []).filter((m) => m?.type === "image" && !m.deleted_at), [media]);
+  const items = useMemo(() => (media || []).filter((m) => m?.type === "image" && !m.deleted_at && trustedMediaUrl(m.content, "image")), [media]);
   const initialIndex = Math.max(0, items.findIndex((m) => String(m.id) === String(activeId)));
   const [index, setIndex] = useState(initialIndex);
 
