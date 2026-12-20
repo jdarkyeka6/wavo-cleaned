@@ -77,7 +77,7 @@ Deno.serve(async (req: Request) => {
 
   const { data: matches, error: lookupError } = await admin
     .from("profiles")
-    .select("id,username")
+    .select("id,username,is_admin")
     .ilike("username", escapeIlike(username))
     .limit(2);
 
@@ -86,6 +86,9 @@ Deno.serve(async (req: Request) => {
   if (matches.length > 1) return json({ error: "ambiguous_username", message: "More than one account matched. Use the exact username." }, 409);
 
   const target = matches[0];
+  if (target.is_admin) {
+    return json({ error: "protected_account", message: "Support passes can't be created for admin accounts." }, 403);
+  }
   const now = new Date();
   const expiresAt = new Date(now.getTime() + 5 * 60 * 1000).toISOString();
 

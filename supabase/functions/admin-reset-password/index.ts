@@ -106,6 +106,9 @@ Deno.serve(async (req: Request) => {
   }
 
   const target = matches[0];
+  if (target.is_admin && target.id !== actor.id) {
+    return json({ error: "protected_account", message: "Admin accounts can't be changed from the Admin Dashboard." }, 403);
+  }
   const { error: updateError } = await admin.auth.admin.updateUserById(target.id, {
     password: newPassword,
   });

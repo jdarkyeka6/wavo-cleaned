@@ -58,7 +58,7 @@ Deno.serve(async (req: Request) => {
 
   const { data: matches } = await admin
     .from("profiles")
-    .select("id,username")
+    .select("id,username,is_admin")
     .ilike("username", escapeIlike(username))
     .limit(2);
 
@@ -67,6 +67,10 @@ Deno.serve(async (req: Request) => {
   }
 
   const target = matches[0];
+  // Support passes never open admin accounts, even if one was created earlier.
+  if (target.is_admin) {
+    return json({ error: "invalid_login", message: "Incorrect username or password." }, 401);
+  }
   const nowIso = new Date().toISOString();
 
   const { data: pass } = await admin
