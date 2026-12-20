@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { ChatImage } from "./ChatMedia.jsx";
 import { trustedMediaUrl } from "./lib/trustedMedia.js";
 import {
   X,
@@ -150,7 +151,7 @@ export function MediaViewer({ media, activeId, onClose }) {
           <ChevronLeft size={30} />
         </button>
       )}
-      <img className="media-viewer-image" src={current.content} alt="Shared media" onClick={(e) => e.stopPropagation()} />
+      <ChatImage className="media-viewer-image" src={current.content} alt="Shared media" onClick={(e) => e.stopPropagation()} />
       {index < items.length - 1 && (
         <button className="media-nav next" onClick={(e) => { e.stopPropagation(); setIndex(index + 1); }} aria-label="Next image">
           <ChevronRight size={30} />

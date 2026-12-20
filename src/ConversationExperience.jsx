@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { ChatImage, ChatFileAnchor } from './ChatMedia.jsx'
 import { trustedMediaUrl } from './lib/trustedMedia.js'
 import { ChevronLeft, CornerDownRight, Info, Link2, Pin, Search, Send, X, PanelRightClose, PanelRightOpen, FileText, Image as ImageIcon } from 'lucide-react'
 import { supabase } from './supabaseClient'
@@ -66,10 +67,10 @@ function InfoPanel({ name, messages, pins, onClose, onJump, onUnpin }) {
         ? pinned.map((m) => <div key={m.id} className="wavo-info-result"><button onClick={() => onJump(m.id)}>{String(m.content || 'Attachment').slice(0, 160)}</button><button title="Unpin" onClick={() => onUnpin(m.id)}><X size={14}/></button></div>)
         : <p>No pinned messages yet. Pin one from its message actions.</p>)}
       {tab === 'media' && (media.length
-        ? media.map((m) => <button key={m.id} className="wavo-info-media" onClick={() => onJump(m.id)}><img src={m.content} alt="Shared image" loading="lazy"/></button>)
+        ? media.map((m) => <button key={m.id} className="wavo-info-media" onClick={() => onJump(m.id)}><ChatImage src={m.content} alt="Shared image" loading="lazy"/></button>)
         : <p>No shared images yet.</p>)}
       {tab === 'files' && (files.length
-        ? files.map((m) => <a key={m.id} href={m.content} rel="noopener noreferrer" target="_blank"><FileText size={15}/>{m.file_name || 'Attachment'}</a>)
+        ? files.map((m) => <ChatFileAnchor key={m.id} href={m.content} rel="noopener noreferrer" target="_blank"><FileText size={15}/>{m.file_name || 'Attachment'}</ChatFileAnchor>)
         : <p>No shared files yet.</p>)}
       {tab === 'links' && (links.length
         ? links.map(({ href, id }, n) => <a key={id + ':' + n} href={href} target="_blank" rel="noopener noreferrer"><Link2 size={15}/>{href.slice(0, 85)}</a>)

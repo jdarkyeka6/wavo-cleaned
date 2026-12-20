@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { ChatImage, ChatFileAnchor } from "./ChatMedia.jsx";
 import { trustedMediaUrl } from "./lib/trustedMedia.js";
 import {
   File as FileIcon,
@@ -114,12 +115,12 @@ export function MessageContent({ message, mine = false }) {
   }
 
   if (message?.type === "image") {
-    return <img className="chat-shared-image" src={message.content} alt="Shared" loading="lazy" />;
+    return <ChatImage className="chat-shared-image" src={message.content} alt="Shared" loading="lazy" />;
   }
 
   if (message?.type === "file") {
     return (
-      <a
+      <ChatFileAnchor
         className="chat-file-link"
         href={message.content}
         target="_blank"
@@ -131,7 +132,7 @@ export function MessageContent({ message, mine = false }) {
           <strong>{message.file_name || "Attachment"}</strong>
           <small>Tap to open</small>
         </span>
-      </a>
+      </ChatFileAnchor>
     );
   }
 

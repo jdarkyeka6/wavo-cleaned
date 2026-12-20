@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
+import { ChatImage, ChatFileAnchor } from "./ChatMedia.jsx";
+import { resolveChatFileUrl } from "./lib/chatFileUrl.js";
 import { trustedMediaUrl } from "./lib/trustedMedia.js";
 import { Search, WifiOff, X, Pin, Clock3, Image as ImageIcon, CalendarClock, UserRoundPen, BellOff, Sparkles, ChevronRight, Flag, Ban, Repeat2, Bot, Mic2, SlidersHorizontal } from "lucide-react";
 import { getUxPrefs, updateUxPrefs } from "./offline";
@@ -188,7 +190,7 @@ export function ChatTools({ open, onClose, target, kind, messages, pinned, nickn
 
   async function transcribe(message) {
     if (!ai) return;
-    const audioUrl = message.file_url || message.content;
+    const audioUrl = await resolveChatFileUrl(message.file_url || message.content);
     if (!audioUrl) return;
     setTranscripts((x) => ({ ...x, [message.id]: "Transcribing…" }));
     try {
@@ -204,7 +206,7 @@ export function ChatTools({ open, onClose, target, kind, messages, pinned, nickn
       {premium && <div className="premium-search-filters"><SlidersHorizontal size={15}/><select value={senderFilter} onChange={(e) => setSenderFilter(e.target.value)}><option value="all">Everyone</option><option value="mine">Sent by me</option><option value="theirs">Sent by them</option></select><select value={timeFilter} onChange={(e) => setTimeFilter(e.target.value)}><option value="all">Any time</option><option value="day">24 hours</option><option value="week">7 days</option><option value="month">30 days</option></select><select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}><option value="all">Everything</option><option value="text">Text</option><option value="image">Images</option><option value="audio">Voice</option><option value="file">Files</option></select></div>}
       {!premium && <small className="premium-hint">Premium adds sender, date and media filters.</small>}
       <div className="tool-results">{filtered.slice(-80).map((m) => <div key={m.id}><span>{m.content || `[${m.type || "message"}]`}</span><small>{new Date(m.created_at).toLocaleString()}</small>{String(m.sender_id || m.user_id) !== String(me) && isUuid(m.id) && <button className="report-message-btn" onClick={() => reportMessage(m)}><Flag size={12}/> Report</button>}</div>)}</div></>}
-    {tab === "media" && <div className="media-grid">{media.length ? media.map((m) => m.type === "image" ? <img key={m.id} src={m.content || m.file_url} alt="Shared"/> : <div key={m.id} className="media-file-card"><a href={m.file_url || m.content} target="_blank" rel="noreferrer">{m.file_name || (m.type === "audio" ? "Voice note" : m.type)}</a>{m.type === "audio" && <>{ai ? <button onClick={() => transcribe(m)}><Mic2 size={14}/> Transcribe</button> : <small>Voice transcription · Plus or Pro</small>}{transcripts[m.id] && <p>{transcripts[m.id]}</p>}</>}</div>) : <div className="search-empty"><ImageIcon/><strong>No media yet</strong></div>}</div>}
+    {tab === "media" && <div className="media-grid">{media.length ? media.map((m) => m.type === "image" ? <ChatImage key={m.id} src={m.content || m.file_url} alt="Shared"/> : <div key={m.id} className="media-file-card"><ChatFileAnchor href={m.file_url || m.content} target="_blank" rel="noreferrer">{m.file_name || (m.type === "audio" ? "Voice note" : m.type)}</ChatFileAnchor>{m.type === "audio" && <>{ai ? <button onClick={() => transcribe(m)}><Mic2 size={14}/> Transcribe</button> : <small>Voice transcription · Plus or Pro</small>}{transcripts[m.id] && <p>{transcripts[m.id]}</p>}</>}</div>) : <div className="search-empty"><ImageIcon/><strong>No media yet</strong></div>}</div>}
     {tab === "settings" && <div className="tool-settings">
       <button onClick={onTogglePin}><Pin/>{pinned ? "Unpin" : "Pin"} conversation</button>
       {kind === "space" && <button onClick={onMute}><BellOff/>{muted ? "Unmute" : "Mute"} Space</button>}

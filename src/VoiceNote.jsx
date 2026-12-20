@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useChatFileUrl } from "./lib/chatFileUrl.js";
 import { Play, Pause } from "lucide-react";
 import { formatDuration } from "./useVoiceRecorder";
 
@@ -28,6 +29,7 @@ function barsFor(seed) {
 }
 
 export default function VoiceNote({ src, durationMs, messageId, mine }) {
+  const playableSrc = useChatFileUrl(src);
   const audioRef = useRef(null);
   const [playing, setPlaying] = useState(false);
   const [position, setPosition] = useState(0); // ms
@@ -146,7 +148,7 @@ export default function VoiceNote({ src, durationMs, messageId, mine }) {
 
       {/* preload="none" so a transcript full of voice notes costs nothing to
           scroll past. */}
-      <audio ref={audioRef} src={src} preload="none" />
+      <audio ref={audioRef} src={playableSrc || undefined} preload="none" />
     </div>
   );
 }
