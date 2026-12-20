@@ -25,3 +25,4 @@
 2026-10-11 Group conversation sizing and scroll fix 86721eb247c13bda6fcd63e4bdd2bbbad0cfb5b8
 2026-12-08 Sync latest web-compatible updates to iOS TestFlight e6b83f45df9efbe00d043dc16796bcbc558fd851
 2026-12-20 Private chat files and security fixes (version 1.3) 88a357186ded5459a22933ae81dfe8d3de603a60
+2026-12-20 Retry 1.3 with old CI certificates cleared ae449754b3cfbfd71adddae08260f796c1134fb0
