@@ -27,6 +27,24 @@ const TIDETRACTS_URL = import.meta.env.VITE_TIDETRACTS_URL || "https://tidetract
 // the largest single file the Supabase free plan accepts.
 const MAX_ATTACHMENT_BYTES = 50 * 1024 * 1024;
 
+// Must match the chat-files bucket's allowed types. Anything else is stored
+// as a plain download so browsers never render it as a page.
+const SAFE_ATTACHMENT_TYPES = new Set([
+  "image/jpeg", "image/png", "image/gif", "image/webp", "image/heic", "image/heif", "image/avif",
+  "application/pdf", "text/plain", "text/csv", "text/markdown", "application/json", "application/rtf",
+  "application/zip", "application/x-zip-compressed",
+  "application/msword", "application/vnd.ms-excel", "application/vnd.ms-powerpoint",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+]);
+
+function attachmentContentType(blob) {
+  const type = String(blob?.type || "").split(";")[0].trim().toLowerCase();
+  if (type.startsWith("audio/") || type.startsWith("video/")) return blob.type;
+  return SAFE_ATTACHMENT_TYPES.has(type) ? type : "application/octet-stream";
+}
+
 function safeFileName(name) {
   return String(name || "attachment").replace(/[^\w.-]/g, "_");
 }
@@ -265,7 +283,7 @@ export function ChatComposer({ userId, friend = null, space = null, value, onCha
     const { error: uploadError } = await supabase.storage
       .from("chat-files")
       .upload(path, blob, {
-        contentType: blob.type || undefined,
+        contentType: attachmentContentType(blob),
         upsert: false,
       });
     if (uploadError) throw uploadError;
