@@ -179,3 +179,49 @@ body:has(.chat-screen, .space-chat-card) .wavo-command-trigger { display: none !
     padding-bottom: 65px !important;
   }
 }
+
+/* Mobile DM viewport: one keyboard measurement, one scroll owner. */
+:is(html[data-wavo-ui="mobile-app"],html[data-wavo-ui="mobile-web"])[data-wavo-chat-keyboard="open"] .app-shell:has(.chat-screen) {
+  position: fixed !important;
+  inset: 0 0 auto !important;
+  height: var(--wavo-chat-visible-height,100dvh) !important;
+  max-height: var(--wavo-chat-visible-height,100dvh) !important;
+  min-height: 0 !important;
+  box-sizing: border-box !important;
+  padding-bottom: 0 !important;
+  transform: translate3d(0,var(--wavo-chat-viewport-offset-top,0px),0) !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+:is(html[data-wavo-ui="mobile-app"],html[data-wavo-ui="mobile-web"])[data-wavo-chat-keyboard="open"] .app-shell:has(.chat-screen) > .pull-shell {
+  flex: 1 1 0 !important;
+  height: auto !important;
+  min-height: 0 !important;
+}
+:is(html[data-wavo-ui="mobile-app"],html[data-wavo-ui="mobile-web"])[data-wavo-chat-keyboard="open"] .chat-screen {
+  grid-template-rows: auto minmax(0,1fr) auto !important;
+  padding-bottom: 0 !important;
+}
+:is(html[data-wavo-ui="mobile-app"],html[data-wavo-ui="mobile-web"])[data-wavo-chat-keyboard="open"] .chat-screen :is(.composer,.dm-composer,.restored-composer-wrap) {
+  margin-bottom: 0 !important;
+  padding-bottom: 8px !important;
+}
+:is(html[data-wavo-ui="mobile-app"],html[data-wavo-ui="mobile-web"]) .chat-screen .composer :is(input,textarea,[contenteditable="true"]) {
+  font-size: max(16px,1rem) !important;
+}
+:is(html[data-wavo-ui="mobile-app"],html[data-wavo-ui="mobile-web"]) .chat-screen .chat-topbar {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  gap: 6px !important;
+  align-items: center !important;
+}
+:is(html[data-wavo-ui="mobile-app"],html[data-wavo-ui="mobile-web"]) .chat-screen .chat-topbar > button {
+  flex: 0 0 auto !important;
+  width: 38px !important;
+  min-width: 38px !important;
+  padding: 7px !important;
+}
+:is(html[data-wavo-ui="mobile-app"],html[data-wavo-ui="mobile-web"]) .chat-screen .chat-topbar > div { min-width: 0 !important; }
+:is(html[data-wavo-ui="mobile-app"],html[data-wavo-ui="mobile-web"]) .chat-screen .chat-topbar > div > :is(strong,span) {
+  display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
