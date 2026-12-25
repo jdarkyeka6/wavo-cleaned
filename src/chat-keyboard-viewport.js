@@ -1,3 +1,5 @@
+import { webViewport } from './lib/webViewport'
+
 const INSTALL_KEY = '__WAVO_CHAT_KEYBOARD_VIEWPORT_INSTALLED__'
 
 if (typeof window !== 'undefined' && typeof document !== 'undefined' && !window[INSTALL_KEY]) {
@@ -18,6 +20,13 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && !window[
     const viewport = window.visualViewport
     const height = Math.round(viewport?.height || window.innerHeight || 0)
     const focused = isChatComposerFocus(document.activeElement)
+
+    if (root.dataset.wavoNative === 'false') {
+      const { keyboard, top } = webViewport(window, document.activeElement)
+      root.style.setProperty('--wavo-chat-viewport-offset-top', `${focused ? top : 0}px`)
+      root.dataset.wavoChatKeyboard = focused && keyboard ? 'open' : 'closed'
+      return
+    }
 
     // Keep the largest settled viewport as the no-keyboard baseline. This avoids
     // treating ordinary tiny viewport changes as a keyboard opening.
