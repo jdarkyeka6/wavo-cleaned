@@ -23,6 +23,7 @@ import {
   X,
 } from "lucide-react";
 import { supabase } from "./supabaseClient";
+import { useUsageAnalytics } from "./useUsageAnalytics.js";
 import { registerServiceWorker, ensureNotificationPermission, subscribeToPush } from "./push";
 import {
   createActivity,
@@ -642,7 +643,7 @@ function InboxScreen({ friends, requests, invitations = [], selectedFriend, setS
   );
 }
 
-function ProfileScreen({ profile, posts, userId, onPostReact, onPostDelete, onNewPost, privacy, locations, onPrivacy, onProfileSaved, onEnableNotifications, onStopLocations, onLogout }) {
+function ProfileScreen({ profile, posts, userId, onPostReact, onPostDelete, onNewPost, privacy, locations, onPrivacy, onProfileSaved, onEnableNotifications, onStopLocations, onLogout, usageAnalytics }) {
   const [bio, setBio] = useState(profile?.bio || "");
   const [status, setStatus] = useState(profile?.status || "");
   const [saving, setSaving] = useState(false);
@@ -678,6 +679,16 @@ function ProfileScreen({ profile, posts, userId, onPostReact, onPostDelete, onNe
               <ToggleRow label="Allow friend requests" value={privacy.allow_friend_requests} onChange={(value) => onPrivacy({ allow_friend_requests: value })} />
               <label>Default location sharing<select value={privacy.location_default} onChange={(e) => onPrivacy({ location_default: e.target.value })}><option value="off">Off</option><option value="approximate">Approximate</option><option value="precise">Precise</option></select></label>
             </>}
+            <div style={{ marginTop: "0.8rem" }}>
+              <button type="button" className="toggle-row" role="switch" aria-checked={usageAnalytics.enabled}
+                disabled={usageAnalytics.loading} onClick={() => usageAnalytics.setEnabled(!usageAnalytics.enabled)}>
+                <span>Share session duration statistics</span><i className={usageAnalytics.enabled ? "toggle on" : "toggle"}><b /></i>
+              </button>
+              <small style={{ display: "block", color: "var(--text-faint)", marginTop: "0.35rem" }}>
+                Optional. Share approximate foreground session lengths for aggregate app statistics. No messages or individual session history.
+              </small>
+              {usageAnalytics.error && <small role="status">{usageAnalytics.error} {usageAnalytics.retry && <button type="button" onClick={usageAnalytics.retry}>Retry saving</button>}</small>}
+            </div>
           </section>
 
           <section className="settings-card"><div className="settings-head"><MapPin /><div><strong>Location sharing</strong><span>{locations.length ? `${locations.length} active share${locations.length === 1 ? "" : "s"}` : "Nothing is being shared"}</span></div></div>{locations.length > 0 && <button className="danger-soft" onClick={onStopLocations}>Stop all location sharing</button>}</section>
@@ -793,6 +804,7 @@ export default function App() {
   const [undoSend, setUndoSend] = useState(null);
 
   const userId = session?.user?.id;
+  const usageAnalytics = useUsageAnalytics(userId);
 
   useEffect(() => {
     const setConnection = () => setOnline(navigator.onLine);
@@ -1080,7 +1092,7 @@ export default function App() {
         {tab === "home" && <HomeScreen {...data} userId={userId} actions={actions} />}
         {tab === "spaces" && <SpacesScreen spaces={data.spaces} invitations={data.invitations} friends={data.friends} selectedSpace={selectedSpace} setSelectedSpace={setSelectedSpace} messages={messages} messageText={messageText} setMessageText={setMessageText} sendMessage={sendCurrentMessage} plans={data.plans} polls={data.polls} activities={data.activities} userId={userId} actions={actions} />}
         {tab === "inbox" && <InboxScreen friends={data.friends} requests={data.requests} invitations={data.invitations} selectedFriend={selectedFriend} setSelectedFriend={setSelectedFriend} messages={messages} messageText={messageText} setMessageText={setMessageText} sendMessage={sendCurrentMessage} userId={userId} actions={actions} nicknames={data.nicknames} />}
-        {tab === "you" && <ProfileScreen profile={data.profile} posts={data.posts.filter((p) => p.author_id === userId)} userId={userId} onPostReact={actions.reactPost} onPostDelete={actions.deletePost} onNewPost={() => actions.openCreate("post")} privacy={data.privacy} locations={data.locations.filter((l) => l.owner_id === userId)} onPrivacy={updatePrivacy} onProfileSaved={refresh} onEnableNotifications={enableNotifications} onStopLocations={stopLocations} onLogout={() => supabase.auth.signOut()} />}
+        {tab === "you" && <ProfileScreen profile={data.profile} posts={data.posts.filter((p) => p.author_id === userId)} userId={userId} onPostReact={actions.reactPost} onPostDelete={actions.deletePost} onNewPost={() => actions.openCreate("post")} privacy={data.privacy} locations={data.locations.filter((l) => l.owner_id === userId)} onPrivacy={updatePrivacy} onProfileSaved={refresh} onEnableNotifications={enableNotifications} onStopLocations={stopLocations} onLogout={() => supabase.auth.signOut()} usageAnalytics={usageAnalytics} />}
       </div></PullToRefresh>
       {!isDeepView && <BottomNav tab={tab} setTab={(next) => { setTab(next); if (next !== "spaces") setSelectedSpace(null); if (next !== "inbox") setSelectedFriend(null); }} />}
       {createMode && <CreateModal mode={createMode === true ? null : createMode} setMode={setCreateMode} spaces={data.spaces} friends={data.friends} presetSpace={presetSpace} onClose={() => { setCreateMode(false); setPresetSpace(null); }} onCreated={refresh} userId={userId} />}
