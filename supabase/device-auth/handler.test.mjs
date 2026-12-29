@@ -102,7 +102,7 @@ before(async()=>{ if(skip) return;
     grant usage on schema auth to anon, authenticated;
     create schema private; create table private.profile_details(user_id uuid primary key references auth.users(id) on delete cascade, birthday date);
     create table public.account_identity(user_id uuid primary key references auth.users(id) on delete cascade, first_name text not null check (char_length(first_name) between 1 and 50), date_of_birth date not null);`);
-  await sql(await readFile(new URL("../migrations/20261229073000_console_device_sign_in.sql",import.meta.url),"utf8"));
+  await sql(await readFile(new URL("../migrations/20261229073224_console_device_sign_in.sql",import.meta.url),"utf8"));
 });
 beforeEach(async()=>{ if(skip) return; users.clear();tokens.clear();links=[];onLink=null;cleanupFails=false;
   await sql("truncate public.wavox_device_codes, public.wavox_device_limits; delete from auth.users"); });
