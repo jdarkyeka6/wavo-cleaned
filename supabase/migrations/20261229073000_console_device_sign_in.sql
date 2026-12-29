@@ -1,5 +1,8 @@
--- TEST PROJECT ONLY. Do not add to automated migrations or apply to production.
+-- Console sign-in by code. The console shows a code, a signed-in person approves it
+-- in Wavo. Only the four device-* Edge Functions (service_role) use these tables.
+-- Also lets accounts without a saved birth date add it once. See supabase/device-auth.
 begin;
+set local lock_timeout = '5s';
 create table public.wavox_device_codes (
   device_hash text primary key check (device_hash ~ '^[0-9a-f]{64}$'),
   user_hash text unique not null check (user_hash ~ '^[0-9a-f]{64}$'),
@@ -111,4 +114,33 @@ revoke all on function public.wavox_device_poll(text) from public, anon, authent
 grant execute on function public.wavox_device_limit(text,integer) to service_role;
 grant execute on function public.wavox_device_decide(text,uuid,boolean) to service_role;
 grant execute on function public.wavox_device_poll(text) to service_role;
+-- Older accounts have no private birth date (and never gave a first name privately).
+alter table public.account_identity alter column first_name drop not null;
+
+-- Adds the caller's own birth date once. It can never be changed here. Same age range
+-- as signup, and like signup this is self-declared, not proof of age.
+create function public.wavo_save_birth_date(p_date date)
+returns text language plpgsql security definer set search_path = '' as $$
+declare caller uuid := (select auth.uid()); known date;
+begin
+  if caller is null or coalesce(((select auth.jwt())->>'is_anonymous')::boolean, false) then
+    raise exception 'Authentication required' using errcode = '28000';
+  end if;
+  -- A support visit must not answer this for the account owner.
+  if not coalesce((select auth.jwt())->'amr' @> '[{"method":"password"}]'::jsonb, false) then
+    return 'password_login_required';
+  end if;
+  if exists (select 1 from public.account_identity where user_id = caller) then return 'already_saved'; end if;
+  if p_date is null or p_date > (current_date - interval '8 years')::date
+     or p_date < (current_date - interval '120 years')::date then return 'invalid_date'; end if;
+  -- An account that said it belongs to someone under 12 cannot now claim to be older.
+  select birthday into known from private.profile_details where user_id = caller;
+  if known > (current_date - interval '12 years')::date
+     and p_date <= (current_date - interval '12 years')::date then return 'contact_support'; end if;
+  insert into public.account_identity(user_id, date_of_birth) values (caller, p_date)
+  on conflict (user_id) do nothing;
+  return case when found then 'saved' else 'already_saved' end;
+end $$;
+revoke all on function public.wavo_save_birth_date(date) from public, anon;
+grant execute on function public.wavo_save_birth_date(date) to authenticated;
 commit;

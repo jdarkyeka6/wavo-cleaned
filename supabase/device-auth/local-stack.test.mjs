@@ -49,7 +49,13 @@ it("a signed-out session cannot approve",async()=>{
 });
 it("missing birth dates and under-12s are refused",async()=>{
   const c=await start(), y=new Date().getUTCFullYear();
-  for(const dob of [null,(y-10)+"-01-01"]) assert.equal((await approve(c,(await person({dob})).token)).error,"age_restricted");
+  const p=await person({dob:null}); assert.equal((await approve(c,p.token)).error,"birth_date_needed");
+  assert.equal((await approve(c,(await person({dob:(y-10)+"-01-01"})).token)).error,"age_restricted");
+  // Saving it once through the real API unlocks the same code. A one-time-link session may not.
+  const save=async(token,p_date)=>(await fetch(url+"/rest/v1/rpc/wavo_save_birth_date",{method:"POST",headers:{apikey:key,"content-type":"application/json",authorization:"Bearer "+token},body:JSON.stringify({p_date})})).json();
+  assert.equal(await save(await linkSession(p.email),"1990-01-01"),"password_login_required");
+  assert.equal(await save(p.token,"1990-01-01"),"saved"); assert.equal(await save(p.token,"1980-01-01"),"already_saved");
+  assert.equal((await approve(c,p.token)).status,"approved");
 });
 it("a ban after approval stops the console",async()=>{
   const p=await person(), c=await start(); await approve(c,p.token);

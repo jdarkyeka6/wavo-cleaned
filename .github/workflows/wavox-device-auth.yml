@@ -3,9 +3,10 @@ name: WavoX device sign-in
 on:
   pull_request:
     paths:
-      - 'supabase/device-auth-draft/**'
+      - 'supabase/device-auth/**'
       - 'supabase/functions/_shared/wavox-device*'
       - 'supabase/functions/device-*/**'
+      - 'supabase/migrations/*console_device*'
       - '.github/workflows/wavox-device-auth.yml'
 
 permissions:
@@ -28,4 +29,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test supabase/device-auth-draft/codes.test.mjs supabase/device-auth-draft/handler.test.mjs
+      - run: node --test supabase/device-auth/codes.test.mjs supabase/device-auth/handler.test.mjs

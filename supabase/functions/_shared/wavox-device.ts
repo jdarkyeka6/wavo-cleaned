@@ -23,17 +23,16 @@ async function hmac(pepper: string, domain: string, value: string) {
   const key = await crypto.subtle.importKey("raw",new TextEncoder().encode(pepper),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
   return hex(new Uint8Array(await crypto.subtle.sign("HMAC",key,new TextEncoder().encode(domain+":"+value))));
 }
-function adminClient() {
+async function adminClient() {
   const url = Deno.env.get("SUPABASE_URL") || "";
   const key = secretKey();
-  const pepper = Deno.env.get("WAVOX_DEVICE_PEPPER") || "";
-  const expected = Deno.env.get("WAVOX_DEVICE_TEST_URL") || "";
-  // Hard stop for live Wavo and all unapproved deployments.
-  if (!url || !key || pepper.length < 32 || !expected || url !== expected ||
-      url.includes("vwgfohrtgharvqcndruw")) return null;
+  if (!url || key.length < 32) return null;
+  // Derived from the server-only key, so there is no extra secret to store or lose.
+  // Rotating that key only invalidates codes that are still waiting.
+  const pepper = await hmac(key,"wavox-device-pepper","v1");
   return {db:createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}}),pepper};
 }
-type DB = NonNullable<ReturnType<typeof adminClient>>["db"];
+type DB = NonNullable<Awaited<ReturnType<typeof adminClient>>>["db"];
 async function eligible(db: DB, uid: string): Promise<{email: string} | {error: string}> {
   const [{data: auth,error: authErr},{data:p,error:pErr},{data:i,error:iErr},{data:m,error:mErr}] = await Promise.all([
     db.auth.admin.getUserById(uid),
@@ -46,9 +45,10 @@ async function eligible(db: DB, uid: string): Promise<{email: string} | {error: 
   if (!u || !p || !u.email || !u.email_confirmed_at || u.is_anonymous ||
       u.banned_until && Date.parse(u.banned_until)>Date.now() ||
       p.banned || p.banned_until && Date.parse(p.banned_until)>Date.now()) return {error:"account_restricted"};
-  // Fail closed: legacy/unverified DOB and under-12 accounts need a reviewed console policy.
-  // Do not trust editable auth metadata or public-profile age.
+  // Do not trust editable auth metadata or public-profile age. Accounts from before
+  // private birth dates are asked once in the app; under-12s cannot use the console yet.
   const dob = i?.date_of_birth;
+  if (!i) return {error:"birth_date_needed"};
   if (!dob || !/^\d{4}-\d{2}-\d{2}$/.test(dob)) return {error:"age_restricted"};
   const today = new Date();
   const adultMonthDay = new Date(Date.UTC(today.getUTCFullYear()-12,today.getUTCMonth(),today.getUTCDate())).toISOString().slice(0,10);
@@ -59,11 +59,9 @@ async function eligible(db: DB, uid: string): Promise<{email: string} | {error: 
   return {email:u.email};
 }
 function ipFromGateway(req: Request) {
-  // Set this ONLY after confirming the gateway overwrites the configured header
-  // and normalizes it. Never enable with a client-controlled header.
-  const header = Deno.env.get("WAVOX_DEVICE_TRUSTED_IP_HEADER");
-  if (!header) return null;
-  return rateLimitIp(req.headers.get(header));
+  // Hosted Supabase sits behind Cloudflare, which sets this header itself and does not
+  // pass on a client's own value. Only a local stack should override the name.
+  return rateLimitIp(req.headers.get(Deno.env.get("WAVOX_DEVICE_TRUSTED_IP_HEADER") || "cf-connecting-ip"));
 }
 async function rate(db: DB, bucket: string, max: number) {
   const {data,error}=await db.rpc("wavox_device_limit",{p_bucket:bucket,p_max:max});
@@ -92,7 +90,7 @@ export function handler(endpoint: Endpoint) {
   return async (req: Request) => {
     if(req.method==="OPTIONS") return new Response(null,{status:204,headers:cors});
     if(req.method!=="POST") return err("method_not_allowed",405);
-    const config=adminClient();
+    const config=await adminClient();
     if(!config) return err("not_enabled",503);
     const ip=ipFromGateway(req);
     if(!ip) return err("not_enabled",503);

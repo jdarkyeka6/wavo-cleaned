@@ -1,6 +1,6 @@
-// Runs the real handlers against the real schema.sql in a throwaway LOCAL Postgres.
+// Runs the real handlers against the real migration in a throwaway LOCAL Postgres.
 // Supabase Auth itself is faked here, so real token exchange is NOT covered.
-// WAVOX_LOCAL_PG_URL=postgresql://postgres@127.0.0.1:5432/postgres node --test supabase/device-auth-draft/
+// WAVOX_LOCAL_PG_URL=postgresql://postgres@127.0.0.1:5432/postgres node --test supabase/device-auth/
 import test, { before, beforeEach, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -69,12 +69,12 @@ globalThis.__wavoxClient = () => ({
 });
 registerHooks({resolve:(s,c,next)=>s.startsWith("npm:@supabase/supabase-js")
   ? {url:"data:text/javascript,export const createClient=(...a)=>globalThis.__wavoxClient(...a)",shortCircuit:true} : next(s,c)});
-const env = {SUPABASE_URL:"http://test.invalid",SUPABASE_SERVICE_ROLE_KEY:"fake",WAVOX_DEVICE_PEPPER:"p".repeat(32),WAVOX_DEVICE_TEST_URL:"http://test.invalid",WAVOX_DEVICE_TRUSTED_IP_HEADER:"x-test-ip"};
+const env = {SUPABASE_URL:"http://test.invalid",SUPABASE_SERVICE_ROLE_KEY:"fake-key-".repeat(5)};
 globalThis.Deno = {env:{get:k=>env[k]}};
 const { handler } = await import("../functions/_shared/wavox-device.ts");
 
 const call = async (endpoint,body,{token,ip="198.51.100.1"}={}) => {
-  const r = await handler(endpoint)(new Request("http://x/",{method:"POST",body:JSON.stringify(body),headers:{"x-test-ip":ip,...(token?{authorization:"Bearer "+token}:{})}}));
+  const r = await handler(endpoint)(new Request("http://x/",{method:"POST",body:JSON.stringify(body),headers:{"cf-connecting-ip":ip,...(token?{authorization:"Bearer "+token}:{})}}));
   return {status:r.status,...await r.json()};
 };
 const jwt = (uid,method) => { const t=["h",Buffer.from(JSON.stringify({sub:uid,amr:[{method,timestamp:1}],n:randomUUID()})).toString("base64url"),"s"].join("."); tokens.set(t,uid); return t; };
@@ -96,8 +96,13 @@ before(async()=>{ if(skip) return;
     if not exists(select from pg_roles where rolname='anon') then create role anon; end if;
     if not exists(select from pg_roles where rolname='authenticated') then create role authenticated; end if;
     if not exists(select from pg_roles where rolname='service_role') then create role service_role bypassrls; end if; end $$;
-    create schema auth; create table auth.users(id uuid primary key);`);
-  await sql(await readFile(new URL("./schema.sql",import.meta.url),"utf8"));
+    create schema auth; create table auth.users(id uuid primary key);
+    create function auth.jwt() returns jsonb language sql stable as $f$ select nullif(current_setting('request.jwt.claims',true),'')::jsonb $f$;
+    create function auth.uid() returns uuid language sql stable as $f$ select (auth.jwt()->>'sub')::uuid $f$;
+    grant usage on schema auth to anon, authenticated;
+    create schema private; create table private.profile_details(user_id uuid primary key references auth.users(id) on delete cascade, birthday date);
+    create table public.account_identity(user_id uuid primary key references auth.users(id) on delete cascade, first_name text not null check (char_length(first_name) between 1 and 50), date_of_birth date not null);`);
+  await sql(await readFile(new URL("../migrations/20261229073000_console_device_sign_in.sql",import.meta.url),"utf8"));
 });
 beforeEach(async()=>{ if(skip) return; users.clear();tokens.clear();links=[];onLink=null;cleanupFails=false;
   await sql("truncate public.wavox_device_codes, public.wavox_device_limits; delete from auth.users"); });
@@ -169,7 +174,7 @@ it("signed-out, forged and anonymous callers are refused",async()=>{
 });
 it("ineligible accounts are refused at approval",async()=>{
   const c=await start(), y=new Date().getUTCFullYear();
-  const cases=[[{identity:null},"age_restricted"],[{identity:{date_of_birth:(y-10)+"-01-01"}},"age_restricted"],
+  const cases=[[{identity:null},"birth_date_needed"],[{identity:{date_of_birth:(y-10)+"-01-01"}},"age_restricted"],
     [{factors:[{status:"verified"}]},"mfa_required"],[{auth:{email_confirmed_at:null}},"account_restricted"],
     [{auth:{banned_until:"2999-01-01T00:00:00Z"}},"account_restricted"]];
   for (const [over,error] of cases) assert.equal((await approve(c,await person(over))).error,error);
@@ -216,14 +221,32 @@ it("start clears old rows, keeps live ones, and survives a cleanup failure",asyn
 });
 it("app users cannot reach the tables or functions directly",async()=>{
   for (const role of ["anon","authenticated"]) for (const q of ["select * from public.wavox_device_codes","select * from public.wavox_device_limits",
-    "select public.wavox_device_poll('x')","select public.wavox_device_decide('x',gen_random_uuid(),true)","select public.wavox_device_limit('x',1)","select public.wavox_device_cleanup(1)"])
+    "select public.wavox_device_poll('x')","select public.wavox_device_decide('x',gen_random_uuid(),true)","select public.wavox_device_limit('x',1)","select public.wavox_device_cleanup(1)",...(role==="anon"?["select public.wavo_save_birth_date('1990-01-01')"]:[])])
     await assert.rejects(sql("set role "+role+";"+q),{code:"42501"});
 });
-it("stays off on live Wavo and when unconfigured",async()=>{
-  const saved={...env};
-  try {
-    env.SUPABASE_URL=env.WAVOX_DEVICE_TEST_URL="https://vwgfohrtgharvqcndruw.supabase.co"; assert.equal((await start()).error,"not_enabled");
-    Object.assign(env,saved); env.WAVOX_DEVICE_TEST_URL=""; assert.equal((await start()).error,"not_enabled");
-    Object.assign(env,saved); env.WAVOX_DEVICE_TRUSTED_IP_HEADER=""; assert.equal((await start()).error,"not_enabled");
-  } finally { Object.assign(env,saved); }
+it("stays off without its server key or a gateway address",async()=>{
+  const key=env.SUPABASE_SERVICE_ROLE_KEY;
+  try { env.SUPABASE_SERVICE_ROLE_KEY=""; assert.equal((await start()).error,"not_enabled"); } finally { env.SUPABASE_SERVICE_ROLE_KEY=key; }
+  for (const ip of ["","spoof","1.2.3.4, 5.6.7.8"]) assert.equal((await start(ip)).error,"not_enabled");
+});
+const saveDate=(id,date,claims={amr:[{method:"password"}]})=>sql("select set_config('request.jwt.claims',:'c',false) \\g /dev/null\nset role authenticated;\nselect public.wavo_save_birth_date(nullif(:'d','')::date)",{c:JSON.stringify({sub:id,...claims}),d:date});
+const ago=y=>{const d=new Date();d.setUTCFullYear(d.getUTCFullYear()-y);return d.toISOString().slice(0,10);};
+const stored=id=>sql("select date_of_birth from public.account_identity where user_id=:'id'",{id});
+it("a birth date is saved once and never changed",async()=>{
+  const p=await person(), other=await person();
+  assert.equal(await saveDate(p.id,"1990-05-06"),"saved");
+  assert.equal(await saveDate(p.id,"1980-01-01"),"already_saved");
+  assert.equal(await stored(p.id),"1990-05-06"); assert.equal(await stored(other.id),"");
+});
+it("impossible dates, support visits and anonymous callers save nothing",async()=>{
+  const p=await person();
+  for (const d of ["",ago(7),ago(121),"2999-01-01"]) assert.equal(await saveDate(p.id,d),"invalid_date");
+  for (const amr of [undefined,[],[{method:"otp"}]]) assert.equal(await saveDate(p.id,"1990-01-01",{amr}),"password_login_required");
+  await assert.rejects(saveDate(p.id,"1990-01-01",{is_anonymous:true,amr:[{method:"password"}]}),{code:"28000"});
+  assert.equal(await stored(p.id),"");
+});
+it("an account known to be under 12 cannot become older",async()=>{
+  const p=await person(); await sql("insert into private.profile_details values(:'id',:'d')",{id:p.id,d:ago(10)});
+  assert.equal(await saveDate(p.id,"1990-01-01"),"contact_support"); assert.equal(await stored(p.id),"");
+  assert.equal(await saveDate(p.id,ago(10)),"saved");
 });
