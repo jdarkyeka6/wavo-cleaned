@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Phone, Video } from 'lucide-react'
 import { supabase } from './supabaseClient'
+import { PUBLIC_PROFILES } from './lib/profileReads'
 import './call-continuity.css'
 
 function cleanUsername(value) {
@@ -85,7 +86,7 @@ export default function CallContinuityBridge() {
       const me = auth?.user?.id
       if (!me) return
       const { data: peer, error: peerError } = await supabase
-        .from('profiles')
+        .from(PUBLIC_PROFILES)
         .select('id,username')
         .ilike('username', username)
         .limit(1)

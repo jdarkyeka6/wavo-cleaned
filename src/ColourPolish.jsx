@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { supabase } from './supabaseClient'
+import { PUBLIC_PROFILES } from './lib/profileReads'
 
 // Username surfaces that were added after the original cosmetics pass.
 // Core chat/profile names are already handled by PremiumCosmeticsEnhancement.
@@ -49,7 +50,7 @@ export default function ColourPolish() {
 
       if (unknown.length) {
         const { data, error } = await supabase
-          .from('profiles')
+          .from(PUBLIC_PROFILES)
           .select('id,username,equipped_badge,equipped_name_style')
           .in('username', unknown.slice(0, 80))
         if (!error) {

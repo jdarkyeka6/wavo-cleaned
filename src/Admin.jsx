@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ChatImage } from "./ChatMedia.jsx";
 import { trustedMediaUrl } from "./lib/trustedMedia.js";
 import { supabase } from "./supabaseClient";
+import { PUBLIC_PROFILES, readAdminProfiles } from "./lib/profileReads";
 import FounderDashboard from "./FounderDashboard";
 import SignupIntelligence from "./SignupIntelligence";
 import "./signup-intelligence.css";
@@ -74,7 +75,7 @@ export default function Admin({ me, onBack }) {
   async function loadUsers() {
     // Admin-only function: names, emails and birthdays are not on the profiles
     // table that every signed-in user can read. Newest accounts come first.
-    const { data, error } = await supabase.rpc("wavo_get_admin_profiles_v1");
+    const { data, error } = await readAdminProfiles();
     if (error) console.error("Could not load users", error);
     if (data) setUsers(data);
   }
@@ -124,7 +125,7 @@ export default function Admin({ me, onBack }) {
         ? supabase.from("messages").select("id, content, type, sender_id").in("id", msgIds)
         : Promise.resolve({ data: [] }),
       reporterIds.length
-        ? supabase.from("profiles").select("id, username").in("id", reporterIds)
+        ? supabase.from(PUBLIC_PROFILES).select("id, username").in("id", reporterIds)
         : Promise.resolve({ data: [] }),
     ]);
 
@@ -171,7 +172,7 @@ export default function Admin({ me, onBack }) {
     );
     if (otherIds.length) {
       const { data: profs } = await supabase
-        .from("profiles")
+        .from(PUBLIC_PROFILES)
         .select("id, username")
         .in("id", otherIds);
       setVaFriends(profs || []);

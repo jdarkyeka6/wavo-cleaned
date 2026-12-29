@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "./supabaseClient";
+import { readAdminProfiles } from "./lib/profileReads";
 import { Bot, RefreshCw, ShieldAlert, UserRound, UserPlus, CheckCircle2 } from "lucide-react";
 
 function deviceLabel(userAgent = "") {
@@ -41,10 +42,7 @@ export default function SignupIntelligence() {
     setRows(items);
     const ids = items.map((item) => item.user_id);
     if (ids.length) {
-      const { data: profileRows, error: profileError } = await supabase
-        .from("profiles")
-        .select("id,username,account_type,is_internal")
-        .in("id", ids);
+      const { data: profileRows, error: profileError } = await readAdminProfiles();
       if (profileError) setError(profileError.message);
       setProfiles(Object.fromEntries((profileRows || []).map((p) => [p.id, p])));
     } else {

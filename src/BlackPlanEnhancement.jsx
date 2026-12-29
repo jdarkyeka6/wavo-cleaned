@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Check, Crown } from 'lucide-react'
 import { supabase } from './supabaseClient'
+import { readMyProfile } from './lib/profileReads'
 import { PLANS } from './lib/pricing'
 import { isBlackMember } from './lib/blackMembership'
 import { isNativeApp } from './lib/platform'
@@ -23,11 +24,7 @@ function premiumIsActive(profile) {
 
 async function readProfile(userId) {
   if (!userId) return null
-  const { data, error } = await supabase
-    .from('profiles')
-    .select('id,is_premium,premium_until,tier,entitlement_source')
-    .eq('id', userId)
-    .single()
+  const { data, error } = await readMyProfile()
   if (error) throw error
   return data
 }

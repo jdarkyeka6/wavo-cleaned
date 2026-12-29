@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react'
 import { supabase } from './supabaseClient'
+import { PUBLIC_PROFILES } from './lib/profileReads'
 import {
   createPost,
   deletePost,
@@ -113,7 +114,7 @@ async function getGroupPosts(spaces) {
   const postIds = posts.map((post) => post.id)
   const profileIds = [...new Set(posts.map((post) => post.author_id))]
   const [profilesResult, reactionsResult] = await Promise.all([
-    supabase.from('profiles').select('id,username,avatar_url,status').in('id', profileIds),
+    supabase.from(PUBLIC_PROFILES).select('id,username,avatar_url,status').in('id', profileIds),
     supabase.from('post_reactions').select('*').in('post_id', postIds),
   ])
   if (profilesResult.error) throw profilesResult.error

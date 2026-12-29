@@ -1,5 +1,5 @@
 import { Component, Suspense, lazy, useEffect, useState } from 'react'
-import { supabase } from './supabaseClient'
+import { readMyProfile } from './lib/profileReads'
 
 const EmployeeWorkTracking = lazy(() => import('./EmployeeWorkTrackingV4.jsx'))
 
@@ -27,13 +27,9 @@ function cacheHasRoleFlags(profile) {
 async function refreshCachedRoleFlags(cached) {
   if (!cached?.profile?.id) return false
 
-  const { data, error } = await supabase
-    .from('profiles')
-    .select('id,username,is_admin,is_employee')
-    .eq('id', cached.profile.id)
-    .maybeSingle()
+  const { data, error } = await readMyProfile()
 
-  if (error || !data) {
+  if (error || !data || data.id !== cached.profile.id) {
     if (error) console.warn('[wavo-work] role refresh failed', error)
     return false
   }

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ShieldCheck } from "lucide-react";
 import { supabase } from "./supabaseClient";
+import { readMyProfile } from "./lib/profileReads";
 import Admin from "./Admin";
 import AdminPasswordReset from "./AdminPasswordReset";
 
@@ -20,11 +21,7 @@ export default function AdminRoute() {
         return;
       }
 
-      const { data: profile, error: profileError } = await supabase
-        .from("profiles")
-        .select("id, username, is_admin")
-        .eq("id", user.id)
-        .maybeSingle();
+      const { data: profile, error: profileError } = await readMyProfile();
 
       if (profileError) throw profileError;
       if (!profile) {

@@ -5,6 +5,7 @@ import { trustedMediaUrl } from "./lib/trustedMedia.js";
 import { Search, WifiOff, X, Pin, Clock3, Image as ImageIcon, CalendarClock, UserRoundPen, BellOff, Sparkles, ChevronRight, Flag, Ban, Repeat2, Bot, Mic2, SlidersHorizontal } from "lucide-react";
 import { getUxPrefs, updateUxPrefs } from "./offline";
 import { supabase } from "./supabaseClient";
+import { readMyProfile } from "./lib/profileReads";
 import { paidTier, proAi } from "./premiumProData";
 
 function norm(v) { return String(v || "").toLowerCase(); }
@@ -112,7 +113,7 @@ export function ChatTools({ open, onClose, target, kind, messages, pinned, nickn
     supabase.auth.getUser().then(async ({ data }) => {
       const uid = data?.user?.id || null; setMe(uid);
       if (!uid) return;
-      const { data: profile } = await supabase.from("profiles").select("is_premium,premium_until,tier,entitlement_source").eq("id", uid).maybeSingle();
+      const { data: profile } = await readMyProfile();
       setTier(paidTier(profile));
     }).catch(() => {});
   }, [open, target?.id, nickname]);

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "./supabaseClient";
+import { PUBLIC_PROFILES } from "./lib/profileReads";
 import { CalendarDays, ChevronDown, ChevronRight, MapPin } from "lucide-react";
 
 /**
@@ -74,7 +75,7 @@ export default function Plans({ group, userId, isAdmin }) {
     const ids = [...new Set((r || []).map((x) => x.user_id))];
     if (ids.length) {
       const { data: profs } = await supabase
-        .from("profiles")
+        .from(PUBLIC_PROFILES)
         .select("id, username")
         .in("id", ids);
       setNames(Object.fromEntries((profs || []).map((x) => [x.id, x.username])));
