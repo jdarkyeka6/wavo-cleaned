@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import Hls from 'hls.js'
 import { ArrowLeft, Bookmark, Flag, Heart, LogOut, MessageCircle, Play, Plus, Send, Share2, SlidersHorizontal, Volume2, VolumeX, X } from 'lucide-react'
 import { supabase } from './supabaseClient'
+import { readMyProfile } from './lib/profileReads'
 import { createPost, deletePost, getFriends, getPosts, reactToPost, sendDmMessage } from './wavoData'
 import './video-waves.css'
 import { CURATED_CHANNELS, channelBySlug, loadCuratedWaves, postKey } from './wavesCuratedData'
@@ -433,7 +434,7 @@ export default function VideoWavesPage() {
   useEffect(() => {
     if (!userId) { setIsAdmin(false); return }
     let active = true
-    supabase.from('profiles').select('is_admin').eq('id', userId).single()
+    readMyProfile()
       .then(async ({ data }) => {
         if (!active) return
         const admin = data?.is_admin === true

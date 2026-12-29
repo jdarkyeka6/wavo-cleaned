@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Mic, MicOff, PhoneOff, Users, Video, VideoOff } from 'lucide-react'
 import { supabase } from './supabaseClient'
+import { PUBLIC_PROFILES } from './lib/profileReads'
 import { getSpaces } from './wavoData'
 import './group-video-calls.css'
 
@@ -185,7 +186,7 @@ export default function GroupVideoCalls() {
 
   async function ensureProfile(peerId) {
     if (!peerId || profiles[peerId]) return
-    const { data } = await supabase.from('profiles').select('id,username,avatar_url').eq('id', peerId).maybeSingle()
+    const { data } = await supabase.from(PUBLIC_PROFILES).select('id,username,avatar_url').eq('id', peerId).maybeSingle()
     if (data) setProfiles((current) => ({ ...current, [peerId]: data }))
   }
 

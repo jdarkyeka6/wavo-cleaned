@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Check, Crown, Search, ShieldCheck, UserPlus, Users, X } from 'lucide-react'
 import { supabase } from './supabaseClient'
+import { PUBLIC_PROFILES } from './lib/profileReads'
 import './group-member-manager.css'
 
 function initial(name) {
@@ -79,7 +80,7 @@ export default function GroupMemberManager() {
     let profiles = []
     if (profileIds.length) {
       const { data, error } = await supabase
-        .from('profiles')
+        .from(PUBLIC_PROFILES)
         .select('id,username,avatar_url,status')
         .in('id', profileIds)
       if (error) throw error

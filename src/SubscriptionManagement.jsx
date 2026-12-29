@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { CreditCard } from 'lucide-react'
 import { supabase } from './supabaseClient'
+import { readMyProfile } from './lib/profileReads'
 import { isNativeApp } from './lib/platform'
 
 const HOST_ATTR = 'data-wavo-subscription-management-host'
@@ -68,11 +69,7 @@ export default function SubscriptionManagement() {
         if (active) setProfile(null)
         return
       }
-      const { data, error } = await supabase
-        .from('profiles')
-        .select('id,is_premium,premium_until,entitlement_source')
-        .eq('id', nextSession.user.id)
-        .single()
+      const { data, error } = await readMyProfile()
       if (!active) return
       if (error) {
         console.error('[wavo] subscription profile', error)

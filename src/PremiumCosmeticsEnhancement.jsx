@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ChevronDown, ChevronUp, Crown, Palette, Sparkles, Star } from 'lucide-react'
 import { supabase } from './supabaseClient'
+import { PUBLIC_PROFILES, readMyProfile } from './lib/profileReads'
 import Premium from './Premium'
 import { UserLabel } from './Cosmetic'
 import { swatchStyle } from './lib/cosmeticStyles'
@@ -83,7 +84,7 @@ export default function PremiumCosmeticsEnhancement() {
       setProfile(null)
       return null
     }
-    const { data, error } = await supabase.from('profiles').select('*').eq('id', id).single()
+    const { data, error } = await readMyProfile()
     if (error) {
       console.error('[wavo] cosmetics profile', error)
       return null
@@ -250,7 +251,7 @@ export default function PremiumCosmeticsEnhancement() {
       const unknown = [...new Set(names)].filter((name) => !visibleProfileCache.current.has(name))
       if (unknown.length) {
         const { data } = await supabase
-          .from('profiles')
+          .from(PUBLIC_PROFILES)
           .select('id,username,equipped_badge,equipped_name_style')
           .in('username', unknown.slice(0, 60))
         ;(data || []).forEach((row) => visibleProfileCache.current.set(row.username, row))

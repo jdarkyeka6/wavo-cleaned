@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Bot, Check, Mic2, Sparkles, X } from 'lucide-react'
 import { supabase } from './supabaseClient'
+import { PUBLIC_PROFILES, readMyProfile } from './lib/profileReads'
 import { proAi } from './premiumProData'
 import { APPLE_PRODUCTS, isNativeIOS, loadStoreProducts, purchaseAppleTier, startWebCheckout } from './storePurchases'
 import './plus-plan.css'
@@ -92,7 +93,7 @@ export default function PlusPlanEnhancement() {
 
   useEffect(() => {
     if (!userId) { setProfile(null); return }
-    const load = () => supabase.from('profiles').select('id,is_premium,premium_until,tier,entitlement_source').eq('id', userId).maybeSingle().then(({ data }) => setProfile(data || null))
+    const load = () => readMyProfile().then(({ data }) => setProfile(data || null))
     load()
     const channel = supabase.channel(`wavo-plus-${userId}`).on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'profiles', filter: `id=eq.${userId}` }, load).subscribe()
     return () => { supabase.removeChannel(channel) }
@@ -153,7 +154,7 @@ export default function PlusPlanEnhancement() {
       const chat = resolveCurrentChat()
       if (!chat) return
       if (chat.kind === 'dm') {
-        const { data: friend } = await supabase.from('profiles').select('id,username').ilike('username', chat.username).limit(1).maybeSingle()
+        const { data: friend } = await supabase.from(PUBLIC_PROFILES).select('id,username').ilike('username', chat.username).limit(1).maybeSingle()
         if (!friend?.id || cancelled) return
         const chatId = [userId, friend.id].sort().join('_')
         const { data } = await supabase.from('messages').select('id,sender_id,content,type,file_url,created_at').eq('chat_id', chatId).order('created_at', { ascending: true }).limit(160)
@@ -175,7 +176,7 @@ export default function PlusPlanEnhancement() {
 
   async function refreshProfile() {
     if (!userId) return
-    const { data } = await supabase.from('profiles').select('id,is_premium,premium_until,tier,entitlement_source').eq('id', userId).maybeSingle()
+    const { data } = await readMyProfile()
     setProfile(data || null)
   }
 

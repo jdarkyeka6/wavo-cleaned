@@ -5,8 +5,10 @@ on:
       - 'api/checkout.js'
       - 'api/cancel-subscription.js'
       - 'server/**'
-      - 'supabase/migrations/**'
+      - 'src/**'
+      - 'supabase/**'
       - 'tests/stripe-customer-store.test.mjs'
+      - 'tests/profile-reads.test.mjs'
       - 'tests/sql/**'
       - '.github/workflows/profile-privacy.yml'
 permissions:
@@ -27,8 +29,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test tests/stripe-customer-store.test.mjs
+      - run: node --test tests/stripe-customer-store.test.mjs tests/profile-reads.test.mjs
       - run: psql -v ON_ERROR_STOP=1 -f tests/sql/stripe-id-privacy.sql
+        env:
+          PGHOST: localhost
+          PGUSER: postgres
+          PGPASSWORD: postgres
+      - run: createdb fields && psql -d fields -v ON_ERROR_STOP=1 -f tests/sql/profile-fields-privacy.sql
         env:
           PGHOST: localhost
           PGUSER: postgres

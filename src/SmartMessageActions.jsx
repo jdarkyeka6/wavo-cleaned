@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { BarChart3, CalendarPlus, Check, Hand, Phone, Sparkles, Video } from 'lucide-react'
 import { supabase } from './supabaseClient'
+import { PUBLIC_PROFILES } from './lib/profileReads'
 import { detectMessageAction } from './messageActions'
 import { sendKnock } from './togetherData'
 import { createDmPoll, createScheduledCome, getDmPolls, voteDmPoll } from './smartActionsData'
@@ -27,7 +28,7 @@ async function resolvePeer() {
   const username = usernameFromChat()
   if (!username) return null
   const { data, error } = await supabase
-    .from('profiles')
+    .from(PUBLIC_PROFILES)
     .select('id,username,avatar_url,status')
     .ilike('username', username)
     .limit(1)
