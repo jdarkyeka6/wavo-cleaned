@@ -19,7 +19,7 @@ begin
   select * into p from public.profiles where id=p_user for update;
   -- Conservative initial release: free accounts without previous billing history only.
   if not found or coalesce(p.banned,false) or coalesce(p.is_premium,false)
-     or p.stripe_customer_id is not null or p.premium_until is not null
+     or exists (select 1 from public.wavo_billing_customer_links l where l.user_id=p_user) or p.premium_until is not null
      or coalesce(p.entitlement_source,'') <> '' then raise exception 'ineligible recipient'; end if;
   expiry := now() + make_interval(months => p_months);
   insert into public.wavo_gift_redemptions(stripe_session_id,redeemed_by,plan,months,expires_at)
