@@ -13,6 +13,7 @@ const messages = {
   rate_limited:"Too many attempts. Wait a minute and try again.",
   account_restricted:"This account cannot link a console.",
   age_restricted:"Console linking is not available for this account yet.",
+  password_login_required:"Sign in to Wavo with your password to link a console.",
   mfa_required:"Two-step authentication is enabled. Use normal sign-in on the console when supported.",
   not_enabled:"Console linking is not available here yet.",
   temporarily_unavailable:"Cannot connect right now. Try again.",

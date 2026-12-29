@@ -1,0 +1,31 @@
+name: WavoX device sign-in
+
+on:
+  pull_request:
+    paths:
+      - 'supabase/device-auth-draft/**'
+      - 'supabase/functions/_shared/wavox-device*'
+      - 'supabase/functions/device-*/**'
+      - '.github/workflows/wavox-device-auth.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  device-auth-tests:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      WAVOX_LOCAL_PG_URL: postgresql://postgres@127.0.0.1:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test supabase/device-auth-draft/codes.test.mjs supabase/device-auth-draft/handler.test.mjs

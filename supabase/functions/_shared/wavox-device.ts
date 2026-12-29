@@ -1,6 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2.105.4";
 type Endpoint = "start" | "info" | "decide" | "poll";
-import { randomCodes, normalizeUserCode } from "./wavox-device-codes.ts";
+import { randomCodes, normalizeUserCode, rateLimitIp, signedInWithPassword } from "./wavox-device-codes.ts";
 const cors = {
   "access-control-allow-origin": "*",
   "access-control-allow-headers": "authorization, x-client-info, apikey, content-type",
@@ -63,9 +63,7 @@ function ipFromGateway(req: Request) {
   // and normalizes it. Never enable with a client-controlled header.
   const header = Deno.env.get("WAVOX_DEVICE_TRUSTED_IP_HEADER");
   if (!header) return null;
-  const ip=req.headers.get(header)?.trim();
-  if (!ip || ip.length>64 || !/^[0-9a-f.:]+$/i.test(ip)) return null;
-  return ip.toLowerCase();
+  return rateLimitIp(req.headers.get(header));
 }
 async function rate(db: DB, bucket: string, max: number) {
   const {data,error}=await db.rpc("wavox_device_limit",{p_bucket:bucket,p_max:max});
@@ -103,20 +101,28 @@ export function handler(endpoint: Endpoint) {
       const ipHash=await hmac(pepper,"ip",ip);
       const rateName=endpoint==="start"?"start":endpoint==="poll"?"poll":"usercode";
       const ipMax=endpoint==="start"?12:endpoint==="poll"?120:15;
-      // Global guard limits table growth and distributed requests.
-      if(!await rate(db,"global:"+rateName,endpoint==="poll"?5000:300) ||
-         !await rate(db,rateName+":ip:"+ipHash,ipMax))
-        return err("rate_limited",429,{"retry-after":"60"});
+      const limited=()=>err("rate_limited",429,{"retry-after":"60"});
+      const globalOk=()=>rate(db,"global:"+rateName,endpoint==="poll"?5000:300);
+      // Per-address first: requests refused here must not spend the shared budget,
+      // or a single address could lock every console out.
+      if(!await rate(db,rateName+":ip:"+ipHash,ipMax)) return limited();
+      // Global guard limits table growth and distributed requests. Human-code
+      // endpoints spend it only after sign-in and the per-user limit (below).
+      if(rateName!=="usercode" && !await globalOk()) return limited();
       let b;
       try{b=await bodyOf(req);}catch{return err("invalid_request",400);}
       if(endpoint==="start"){
         const name=typeof b.device_name==="string"?b.device_name.trim():"";
-        if(!name || name.length>64 || /[\p{Cc}\p{Cf}]/u.test(name)) return err("invalid_request",400);
+        if(!name || name.length>64 || /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(name)) return err("invalid_request",400);
         for(let n=0;n<4;n++){
           const {device,user,formatted}=randomCodes();
           const [device_hash,user_hash]=await Promise.all([hmac(pepper,"device",device),hmac(pepper,"user",user)]);
           const {error}=await db.from("wavox_device_codes").insert({device_hash,user_hash,device_name:name});
-          if(!error) return json({device_code:device,user_code:formatted,expires_in:600,interval:5});
+          if(!error) {
+            // Best effort: expired rows are already unusable, this only bounds storage.
+            await db.rpc("wavox_device_cleanup",{p_limit:100}).then(()=>{},()=>{});
+            return json({device_code:device,user_code:formatted,expires_in:600,interval:5});
+          }
           if(error.code!=="23505") throw new Error("create_failed");
         }
         return err("temporarily_unavailable",503);
@@ -143,14 +149,18 @@ export function handler(endpoint: Endpoint) {
       const {data:auth,error:authErr}=await db.auth.getUser(bearer);
       if(authErr || !auth?.user || auth.user.is_anonymous) return err("unauthorized",401);
       const uid=auth.user.id;
-      if(!await rate(db,"usercode:user:"+await hmac(pepper,"uid",uid),10))
-        return err("rate_limited",429,{"retry-after":"60"});
+      if(!await rate(db,"usercode:user:"+await hmac(pepper,"uid",uid),10) || !await globalOk())
+        return limited();
       const userCode=normalizeUserCode(b.user_code);
       if(!userCode || endpoint==="decide" && typeof b.approve!=="boolean") return err("invalid_request",400);
       const user_hash=await hmac(pepper,"user",userCode);
       // Cancelling does not grant access; require an authenticated user but allow it
       // when the account is ineligible for approval.
       if(endpoint==="info" || b.approve===true){
+        // Support-pass and console sessions come from one-time links. Neither may
+        // mint further consoles: a support visit would outlive its pass, and one
+        // lost console could keep adding new ones. getUser verified this token above.
+        if(!signedInWithPassword(bearer)) return err("password_login_required",403);
         const policy=await eligible(db,uid);
         if("error" in policy) return err(policy.error,403);
       }

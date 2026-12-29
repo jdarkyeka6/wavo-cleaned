@@ -22,6 +22,7 @@ create table public.wavox_device_limits (
   window_start timestamptz not null,
   hits integer not null check (hits >= 1)
 );
+create index wavox_device_limits_window on public.wavox_device_limits(window_start);
 alter table public.wavox_device_limits enable row level security;
 revoke all on public.wavox_device_limits from public, anon, authenticated;
 grant select, insert, update, delete on public.wavox_device_limits to service_role;
@@ -52,7 +53,11 @@ begin
   if not found or d.state <> 'pending' or d.expires_at <= clock_timestamp() then return false; end if;
   update public.wavox_device_codes
   set state=case when p_approve then 'approved' else 'denied' end,
-      approved_user_id=case when p_approve then p_user_id else null end
+      approved_user_id=case when p_approve then p_user_id else null end,
+      -- An approval not collected by the waiting console lapses quickly.
+      -- Two minutes leaves room for the longest (60 second) poll interval.
+      expires_at=case when p_approve
+        then least(d.expires_at, clock_timestamp() + interval '2 minutes') else d.expires_at end
   where device_hash=d.device_hash;
   return true;
 end $$;
@@ -83,6 +88,23 @@ begin
   return jsonb_build_object('status','pending','interval',d.poll_interval);
 end $$;
 
+-- Bounded cleanup, called after each device-start. Skips rows another call holds.
+create function public.wavox_device_cleanup(p_limit integer)
+returns void language plpgsql security invoker set search_path = '' as $$
+begin
+  if p_limit is null or p_limit < 1 or p_limit > 1000 then raise exception 'invalid cleanup limit'; end if;
+  delete from public.wavox_device_codes where device_hash in (
+    select device_hash from public.wavox_device_codes
+    where expires_at < clock_timestamp() - interval '1 hour'
+    order by expires_at limit p_limit for update skip locked);
+  delete from public.wavox_device_limits where bucket in (
+    select bucket from public.wavox_device_limits
+    where window_start < clock_timestamp() - interval '1 hour'
+    order by window_start limit p_limit for update skip locked);
+end $$;
+
+revoke all on function public.wavox_device_cleanup(integer) from public, anon, authenticated;
+grant execute on function public.wavox_device_cleanup(integer) to service_role;
 revoke all on function public.wavox_device_limit(text,integer) from public, anon, authenticated;
 revoke all on function public.wavox_device_decide(text,uuid,boolean) from public, anon, authenticated;
 revoke all on function public.wavox_device_poll(text) from public, anon, authenticated;
@@ -90,6 +112,3 @@ grant execute on function public.wavox_device_limit(text,integer) to service_rol
 grant execute on function public.wavox_device_decide(text,uuid,boolean) to service_role;
 grant execute on function public.wavox_device_poll(text) to service_role;
 commit;
--- Schedule service-only cleanup on the test DB before launch:
--- delete from public.wavox_device_codes where expires_at < now() - interval '1 day';
--- delete from public.wavox_device_limits where window_start < now() - interval '1 day';

@@ -45,6 +45,12 @@ const verified=await api("/auth/v1/verify",{token_hash:hash,type:"email"});
 assert.equal(verified.status,200);
 assert.equal(verified.data.user.id,identity.data.id);
 assert.notEqual(verified.data.access_token,token);
+// A console's own session must not be able to view or approve another console.
+const other=await start();
+for(const [name,body] of [["info",{user_code:other.user_code}],["decide",{user_code:other.user_code,approve:true}]]){
+  const refused=await fn(name,body,verified.data.access_token);
+  assert.equal(refused.status,403);assert.equal(refused.data.error,"password_login_required");
+}
 assert.notEqual((await api("/auth/v1/verify",{token_hash:hash,type:"email"})).status,200);
 assert.equal((await fn("poll",{device_code:next.device_code})).data.status,"expired");
 for(const bearer of [undefined,token]){
