@@ -72,10 +72,10 @@ export default function Admin({ me, onBack }) {
   }, []);
 
   async function loadUsers() {
-    const { data } = await supabase
-      .from("profiles")
-      .select("*")
-      .order("created_at", { ascending: false });
+    // Admin-only function: names, emails and birthdays are not on the profiles
+    // table that every signed-in user can read. Newest accounts come first.
+    const { data, error } = await supabase.rpc("wavo_get_admin_profiles_v1");
+    if (error) console.error("Could not load users", error);
     if (data) setUsers(data);
   }
 

@@ -1,5 +1,6 @@
 import Stripe from "stripe";
 import { createClient } from "@supabase/supabase-js";
+import { getStripeCustomerId, saveStripeCustomerId } from "../server/stripeCustomerStore.js";
 
 const PLANS = {
   standard: { label: "Wavo Premium", amount: 499, tier: "premium" },
@@ -78,14 +79,14 @@ export default async function handler(req, res) {
       });
     }
 
-    let customerId = profile.stripe_customer_id;
+    let customerId = await getStripeCustomerId(admin, user.id, profile.stripe_customer_id);
     if (!customerId) {
       const customer = await stripe.customers.create({
         email: user.email,
         metadata: { supabase_uid: user.id, username: profile.username || "" },
       });
       customerId = customer.id;
-      await admin.from("profiles").update({ stripe_customer_id: customerId }).eq("id", user.id);
+      await saveStripeCustomerId(admin, user.id, customerId);
     }
 
     const origin = req.headers.origin || (req.headers.host ? `https://${req.headers.host}` : "https://www.wavo.lol");
