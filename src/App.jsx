@@ -23,6 +23,7 @@ import {
   X,
 } from "lucide-react";
 import { supabase } from "./supabaseClient";
+import ConsoleLinkSettings from "./ConsoleLinkSettings";
 import { registerServiceWorker, ensureNotificationPermission, subscribeToPush } from "./push";
 import {
   createActivity,
@@ -669,6 +670,7 @@ function ProfileScreen({ profile, posts, userId, onPostReact, onPostDelete, onNe
         <summary><div><Settings size={19} /><strong>Settings</strong></div><span>Profile, privacy and notifications</span></summary>
         <div className="settings-stack">
           <WavoWrapped key={userId} userId={userId} />
+          <ConsoleLinkSettings userId={userId} />
           <form className="settings-card" onSubmit={saveProfile}><div className="settings-head"><Sparkles /><div><strong>Identity</strong><span>Status, bio and reactions.</span></div></div><label>Status<input value={status} onChange={(e) => setStatus(e.target.value)} placeholder="Gaming, studying, out…" /></label><label>Bio<textarea value={bio} onChange={(e) => setBio(e.target.value)} maxLength={180} placeholder="A sentence about you" /></label><ReactionSettings userId={userId} /><button className="secondary-btn">{saving ? "Saving…" : "Save profile"}</button></form>
 
           <section className="settings-card"><div className="settings-head"><Shield /><div><strong>Privacy Centre</strong><span>Online status, receipts and requests.</span></div></div>
