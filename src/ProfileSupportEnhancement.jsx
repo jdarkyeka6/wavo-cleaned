@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { ChevronRight, FileText, LifeBuoy, ShieldCheck } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from './supabaseClient'
+import { readMyProfile } from './lib/profileReads'
 import './profile-support.css'
 
 const HOST_ATTR = 'data-wavo-profile-support-host'
@@ -21,11 +22,7 @@ export default function ProfileSupportEnhancement() {
         return
       }
 
-      const { data, error } = await supabase
-        .from('profiles')
-        .select('is_admin')
-        .eq('id', session.user.id)
-        .maybeSingle()
+      const { data, error } = await readMyProfile()
 
       if (active) setIsAdmin(!error && data?.is_admin === true)
     }

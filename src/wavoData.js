@@ -1,4 +1,5 @@
 import { supabase } from "./supabaseClient";
+import { PUBLIC_PROFILES, readMyProfile } from "./lib/profileReads";
 
 const uniq = (items, key = "id") => {
   const map = new Map();
@@ -6,9 +7,11 @@ const uniq = (items, key = "id") => {
   return [...map.values()];
 };
 
+// Always the signed-in user's own profile.
 export async function getProfile(userId) {
-  const { data, error } = await supabase.from("profiles").select("*").eq("id", userId).single();
+  const { data, error } = await readMyProfile();
   if (error) throw error;
+  if (!data || data.id !== userId) throw new Error("Your profile could not be loaded.");
   return data;
 }
 
@@ -21,7 +24,7 @@ export async function getFriends(userId) {
   if (error) throw error;
   const ids = [...new Set((links || []).map((r) => (r.sender_id === userId ? r.receiver_id : r.sender_id)))];
   if (!ids.length) return [];
-  const { data, error: profileError } = await supabase.from("profiles").select("*").in("id", ids);
+  const { data, error: profileError } = await supabase.from(PUBLIC_PROFILES).select("*").in("id", ids);
   if (profileError) throw profileError;
   return data || [];
 }
@@ -36,7 +39,7 @@ export async function getIncomingFriendRequests(userId) {
   if (error) throw error;
   const senderIds = [...new Set((requests || []).map((r) => r.sender_id))];
   if (!senderIds.length) return [];
-  const { data: profiles, error: pError } = await supabase.from("profiles").select("*").in("id", senderIds);
+  const { data: profiles, error: pError } = await supabase.from(PUBLIC_PROFILES).select("*").in("id", senderIds);
   if (pError) throw pError;
   const map = Object.fromEntries((profiles || []).map((p) => [p.id, p]));
   return (requests || []).map((request) => ({ ...request, sender: map[request.sender_id] }));
@@ -46,7 +49,7 @@ export async function searchProfiles(query, userId) {
   const term = query.trim();
   if (term.length < 2) return [];
   const { data, error } = await supabase
-    .from("profiles")
+    .from(PUBLIC_PROFILES)
     .select("id,username,avatar_url,status,last_active,bio")
     .ilike("username", `%${term}%`)
     .neq("id", userId)
@@ -111,7 +114,7 @@ export async function getSpaceMessages(groupId) {
   const ids = [...new Set((data || []).map((m) => m.sender_id || m.user_id).filter((id) => /^[0-9a-f-]{36}$/i.test(id || "")))];
   let profiles = [];
   if (ids.length) {
-    const { data: p, error: pError } = await supabase.from("profiles").select("id,username,avatar_url").in("id", ids);
+    const { data: p, error: pError } = await supabase.from(PUBLIC_PROFILES).select("id,username,avatar_url").in("id", ids);
     if (pError) throw pError;
     profiles = p || [];
   }
@@ -149,7 +152,7 @@ export async function getWaves() {
   const authorIds = [...new Set((waves || []).map((w) => w.author_id))];
   const waveIds = (waves || []).map((w) => w.id);
   const [profilesResult, reactionsResult] = await Promise.all([
-    authorIds.length ? supabase.from("profiles").select("id,username,avatar_url,status").in("id", authorIds) : Promise.resolve({ data: [] }),
+    authorIds.length ? supabase.from(PUBLIC_PROFILES).select("id,username,avatar_url,status").in("id", authorIds) : Promise.resolve({ data: [] }),
     waveIds.length ? supabase.from("wave_reactions").select("*").in("wave_id", waveIds) : Promise.resolve({ data: [] }),
   ]);
   if (profilesResult.error) throw profilesResult.error;
@@ -337,7 +340,7 @@ export async function getPosts(userId, friends = []) {
   const postIds = posts.map((p) => p.id);
   const profileIds = [...new Set(posts.map((p) => p.author_id))];
   const [profilesResult, reactionsResult] = await Promise.all([
-    supabase.from("profiles").select("id,username,avatar_url,status").in("id", profileIds),
+    supabase.from(PUBLIC_PROFILES).select("id,username,avatar_url,status").in("id", profileIds),
     supabase.from("post_reactions").select("*").in("post_id", postIds),
   ]);
   if (profilesResult.error) throw profilesResult.error;

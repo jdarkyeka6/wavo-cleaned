@@ -23,6 +23,7 @@ import {
   X,
 } from "lucide-react";
 import { supabase } from "./supabaseClient";
+import { PUBLIC_PROFILES } from "./lib/profileReads";
 import { registerServiceWorker, ensureNotificationPermission, subscribeToPush } from "./push";
 import {
   createActivity,
@@ -287,7 +288,7 @@ async function loadWrapped(userId, signal) {
   for(const row of direct || []) if(row.receiver_id) people.set(row.receiver_id,(people.get(row.receiver_id)||0)+1);
   const topPerson=[...people.entries()].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]))[0];
   let topName=null;
-  if(topPerson){try{const {data,error}=await supabase.from("profiles").select("username").eq("id",topPerson[0]).abortSignal(signal).maybeSingle();if(!error)topName=data?.username||null;}catch{ /* optional label */ }}
+  if(topPerson){try{const {data,error}=await supabase.from(PUBLIC_PROFILES).select("username").eq("id",topPerson[0]).abortSignal(signal).maybeSingle();if(!error)topName=data?.username||null;}catch{ /* optional label */ }}
   const dateKey = date => date.toISOString().slice(0,10);
   for (const row of rows) {
     const date = new Date(row.created_at);

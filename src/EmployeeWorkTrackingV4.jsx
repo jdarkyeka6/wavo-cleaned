@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { BriefcaseBusiness, Clock3, Play, RefreshCw, Square, UserCheck, UserMinus, Users, X } from 'lucide-react'
 import { supabase } from './supabaseClient'
+import { readAdminProfiles, readMyProfile } from './lib/profileReads'
 import './employee-work.css'
 
 const IDLE_AFTER_MS = 60_000
@@ -39,14 +40,6 @@ function readStoredUserId() {
     console.warn('[wavo-work] stored auth read failed', error)
   }
   return null
-}
-
-function usernameFromPage() {
-  const heading = document.querySelector('.hero-card h1')?.textContent?.trim() || ''
-  const match = /^Hey\s+(.+?)\.$/i.exec(heading)
-  if (!match) return null
-  const value = match[1].trim()
-  return value && value.toLowerCase() !== 'there' ? value : null
 }
 
 function exactClock(seconds) {
@@ -207,12 +200,12 @@ function WorkLogModal({ me, onClose }) {
     setError('')
     try {
       const [{ data: profileRows, error: profileError }, { data: sessionRows, error: sessionError }] = await Promise.all([
-        supabase.from('profiles').select('id,username,is_employee,is_admin').order('username', { ascending: true }),
+        readAdminProfiles(),
         supabase.from('employee_work_sessions').select('*').order('started_at', { ascending: false }).limit(1000),
       ])
       if (profileError) throw profileError
       if (sessionError) throw sessionError
-      setUsers(profileRows || [])
+      setUsers((profileRows || []).sort((a, b) => String(a.username || '').localeCompare(String(b.username || ''))))
       setSessions(sessionRows || [])
       setNow(Date.now())
     } catch (err) {
@@ -267,21 +260,13 @@ export default function EmployeeWorkTrackingV4() {
 
     const userId = explicitUserId || readStoredUserId()
     if (userId) {
-      const { data, error } = await supabase.from('profiles').select('id,username,is_employee,is_admin').eq('id', userId).maybeSingle()
+      const { data, error } = await readMyProfile()
       if (!error && data) {
         setProfile(data)
         return true
       }
     }
 
-    const username = usernameFromPage()
-    if (username) {
-      const { data, error } = await supabase.from('profiles').select('id,username,is_employee,is_admin').ilike('username', username).limit(1).maybeSingle()
-      if (!error && data) {
-        setProfile(data)
-        return true
-      }
-    }
     return false
   }, [])
 

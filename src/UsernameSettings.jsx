@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { AtSign } from "lucide-react";
 import { supabase } from "./supabaseClient";
+import { PUBLIC_PROFILES } from "./lib/profileReads";
 import "./username-settings.css";
 
 function findIdentityCard() {
@@ -51,7 +52,7 @@ export default function UsernameSettings() {
       const { data: sessionData } = await supabase.auth.getSession();
       const id = sessionData?.session?.user?.id;
       if (!id) return;
-      const { data } = await supabase.from("profiles").select("username").eq("id", id).maybeSingle();
+      const { data } = await supabase.from(PUBLIC_PROFILES).select("username").eq("id", id).maybeSingle();
       if (!cancelled && data?.username) {
         setCurrent(data.username);
         setUsername(data.username);
