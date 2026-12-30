@@ -1,3 +1,4 @@
+import { tabletWeb, webViewport } from './webViewport'
 import { getPlatform, isNativeApp } from './platform'
 
 export const MOBILE_BREAKPOINT = 760
@@ -7,7 +8,7 @@ let stableViewportHeight = 0
 export function getUiMode() {
   if (isNativeApp) return 'mobile-app'
   if (typeof window === 'undefined') return 'desktop-web'
-  return window.innerWidth <= MOBILE_BREAKPOINT ? 'mobile-web' : 'desktop-web'
+  return window.innerWidth <= MOBILE_BREAKPOINT || tabletWeb(window) ? 'mobile-web' : 'desktop-web'
 }
 
 export function isMobileApp() {
@@ -31,6 +32,14 @@ function applyViewportVars(root) {
 
   const vv = window.visualViewport
   const visualWidth = Math.round(vv?.width || window.innerWidth || 0)
+  if (!isNativeApp) {
+    const { height, keyboard } = webViewport(window, document.activeElement)
+    root.style.setProperty('--wavo-viewport-width', `${visualWidth}px`)
+    root.style.setProperty('--wavo-viewport-height', `${height}px`)
+    root.style.setProperty('--wavo-keyboard-height', `${keyboard}px`)
+    root.dataset.wavoKeyboard = keyboard ? 'open' : 'closed'
+    return
+  }
   const visualHeight = Math.round(vv?.height || window.innerHeight || 0)
   const innerHeight = Math.round(window.innerHeight || visualHeight || 0)
   const offsetTop = Math.max(0, Math.round(vv?.offsetTop || 0))
@@ -69,6 +78,7 @@ export function applyUiMode() {
   const mode = getUiMode()
   const platform = getPlatform()
 
+  root.toggleAttribute('data-wavo-tablet', !isNativeApp && tabletWeb(window))
   root.dataset.wavoUi = mode
   root.dataset.wavoPlatform = platform
   root.dataset.wavoNative = isNativeApp ? 'true' : 'false'
@@ -92,18 +102,23 @@ export function installUiMode() {
   const mobileQuery = window.matchMedia(`(max-width: ${MOBILE_BREAKPOINT}px)`)
   const update = () => applyUiMode()
 
+  const refreshViewport = () => applyViewportVars(document.documentElement)
+  document.addEventListener('focusin', refreshViewport)
+  document.addEventListener('focusout', refreshViewport)
   applyUiMode()
   mobileQuery.addEventListener?.('change', update)
   window.addEventListener('resize', update, { passive: true })
   window.addEventListener('orientationchange', update, { passive: true })
   window.visualViewport?.addEventListener('resize', update, { passive: true })
-  window.visualViewport?.addEventListener('scroll', update, { passive: true })
+  window.visualViewport?.addEventListener('scroll', refreshViewport, { passive: true })
 
   return () => {
+    document.removeEventListener('focusin', refreshViewport)
+    document.removeEventListener('focusout', refreshViewport)
     mobileQuery.removeEventListener?.('change', update)
     window.removeEventListener('resize', update)
     window.removeEventListener('orientationchange', update)
     window.visualViewport?.removeEventListener('resize', update)
-    window.visualViewport?.removeEventListener('scroll', update)
+    window.visualViewport?.removeEventListener('scroll', refreshViewport)
   }
 }
