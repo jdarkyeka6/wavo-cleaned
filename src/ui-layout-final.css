@@ -86,6 +86,10 @@ body:has(.app-shell) {
   overscroll-behavior-y: contain;
   -webkit-overflow-scrolling: touch;
   scrollbar-gutter: stable both-edges;
+  /* These screens are fixed-height grids. A plain auto row lets any child with
+   * overflow: hidden shrink to nothing once the page is taller than the window,
+   * which squashed the Settings menu to a line. Rows must fit their content. */
+  grid-auto-rows: minmax(max-content, auto);
 }
 
 :is(html[data-wavo-ui="mobile-web"], html[data-wavo-ui="mobile-app"]) .app-content > .screen {
