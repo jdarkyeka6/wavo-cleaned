@@ -21,11 +21,9 @@
   box-shadow: 0 8px 24px rgba(20, 22, 30, 0.08);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
-  transition: transform 150ms ease, box-shadow 150ms ease, border-color 150ms ease;
 }
 
 .gmm-entry:hover {
-  transform: translateY(-1px);
   box-shadow: 0 10px 28px rgba(20, 22, 30, 0.12);
 }
 

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Mic, MicOff, PhoneOff, Radio } from 'lucide-react'
 import { supabase } from './supabaseClient'
 import './dropin-voice.css'
+import { Presence, Surface } from './motion'
 
 const ICE_SERVERS = [
   { urls: 'stun:stun.l.google.com:19302' },
@@ -277,14 +278,12 @@ export default function DropInVoice() {
     setRoom(null)
   }
 
-  if (!room) return null
-
   return (
-    <aside className="dropin-voice-bar" aria-label="Drop-in voice room">
+    <Presence>{room && <Surface as="aside" kind="toast" className="dropin-voice-bar" aria-label="Drop-in voice room">
       <span className="dropin-live-dot" />
       <div className="dropin-copy"><strong>{room.title}</strong><small>{error || `${connections + 1} connected · live voice`}</small></div>
       <button className={muted ? 'is-off' : ''} onClick={toggleMute} aria-label={muted ? 'Unmute room microphone' : 'Mute room microphone'}>{muted ? <MicOff size={18} /> : <Mic size={18} />}</button>
       <button className="leave" onClick={leaveRoom} aria-label="Leave room"><PhoneOff size={18} /></button>
-    </aside>
+    </Surface>}</Presence>
   )
 }

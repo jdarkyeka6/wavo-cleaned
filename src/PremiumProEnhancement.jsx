@@ -67,7 +67,7 @@ function useDomHosts() {
       }
       const inboxTitle = [...document.querySelectorAll('.screen-title h1')].find((node) => node.textContent?.trim() === 'Inbox')
       const inboxScreen = inboxTitle?.closest('.screen')
-      if (inboxScreen && !document.querySelector('.chat-screen')) {
+      if (inboxScreen) {
         inbox = inboxScreen.querySelector(`[${INBOX_HOST}]`)
         if (!inbox) {
           inbox = document.createElement('div'); inbox.setAttribute(INBOX_HOST, ''); inbox.className = 'wpp-folders-host'

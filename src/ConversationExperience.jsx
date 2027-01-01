@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ChatImage, ChatFileAnchor } from './ChatMedia.jsx'
 import { trustedMediaUrl } from './lib/trustedMedia.js'
 import { ChevronLeft, CornerDownRight, Info, Link2, Pin, Search, Send, X, PanelRightClose, PanelRightOpen, FileText, Image as ImageIcon } from 'lucide-react'
 import { supabase } from './supabaseClient'
 import { markDmRead } from './uxData'
 import { ChatComposer, MessageContent } from './RestoredChat'
+import { Presence, Surface, arrive, revealFluid } from './motion'
 
 function useTyping(kind, targetId, userId, text) {
   const [typing, setTyping] = useState(false)
@@ -56,7 +57,7 @@ function InfoPanel({ name, messages, pins, onClose, onJump, onUnpin }) {
   const media = messages.filter((m) => m.type === 'image' && trustedMediaUrl(m.content, 'image'))
   const links = messages.flatMap((m) => safeLinks(m.content).map((href) => ({ href, id: m.id })))
   const hits = messages.filter((m) => String(m.content || '').toLowerCase().includes(search.trim().toLowerCase()))
-  return <aside className="wavo-info-panel" role="dialog" aria-label={`Conversation information for ${name}`}>
+  return <Surface as="aside" kind="side" onDismiss={onClose} className="wavo-info-panel" role="dialog" aria-label={`Conversation information for ${name}`}>
     <header><strong>{name} details</strong><button type="button" onClick={onClose} aria-label="Close chat details"><X size={18}/></button></header>
     <nav aria-label="Chat information sections">
       {['pinned', 'media', 'files', 'links', 'search'].map((section) =>
@@ -81,18 +82,18 @@ function InfoPanel({ name, messages, pins, onClose, onJump, onUnpin }) {
         {search.trim() && !hits.length && <p>No matching messages.</p>}
       </>}
     </div>
-  </aside>
+  </Surface>
 }
 
 function ThreadPanel({ parent, replies, onClose, onReply }) {
-  return <aside className="wavo-thread-panel" role="dialog" aria-label="Message thread">
+  return <Surface as="aside" kind="side" onDismiss={onClose} className="wavo-thread-panel" role="dialog" aria-label="Message thread">
     <header><strong>Thread · {replies.length} {replies.length === 1 ? 'reply' : 'replies'}</strong><button type="button" onClick={onClose} aria-label="Close thread"><X size={18}/></button></header>
     {[parent, ...replies].map((message) => <div key={message.id} className="wavo-thread-item">
       <small>{message.sender?.username || formatDate(message.created_at)}</small>
       <MessageContent message={message} />
     </div>)}
     <button type="button" className="wavo-thread-reply" onClick={onReply}><CornerDownRight size={16}/> Reply in conversation</button>
-  </aside>
+  </Surface>
 }
 
 function RailControls({ kind, targetId }) {
@@ -140,7 +141,7 @@ function MessageRow({ message, kind, mine, messages, pins, onReply, onThread, on
   return <div id={`wavo-msg-${message.id}`} className={kind === 'dm' ? (mine ? 'dm-row mine' : 'dm-row') : (mine ? 'space-message mine' : 'space-message')}>
     {kind === 'space' && <span className="wavo-message-sender">{message.sender?.username || (mine ? 'You' : 'Member')}</span>}
     <div className={kind === 'dm' ? 'dm-bubble' : 'wavo-space-bubble'}>
-      {parent && <button type="button" className="wavo-reply-quote" onClick={() => document.getElementById(`wavo-msg-${parent.id}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })}><CornerDownRight size={13}/>{String(parent.content || 'Attachment').slice(0, 90)}</button>}
+      {parent && <button type="button" className="wavo-reply-quote" onClick={() => revealFluid(document.getElementById(`wavo-msg-${parent.id}`))}><CornerDownRight size={13}/>{String(parent.content || 'Attachment').slice(0, 90)}</button>}
       <MessageContent message={message} mine={mine}/>
       <div className="wavo-message-meta">
         <span>{formatDate(message.created_at)}</span>
@@ -177,6 +178,22 @@ export default function ConversationExperience({ kind, friend, space, userId, me
     if (!error) setPins(new Set((data || []).map((row) => row.message_id)))
   }, [userId, targetId, kind])
   useEffect(() => { setReply(null); setThread(null); setInfo(false); loadPins() }, [loadPins])
+
+  // A message that was written just now grows out of its own corner. Messages
+  // that were already there when the chat opened are simply there.
+  const newest = useRef({ targetId: null, id: null })
+  useLayoutEffect(() => {
+    const last = messages.at(-1)
+    const before = newest.current
+    newest.current = { targetId, id: last?.id }
+    if (!last || !before.id || before.targetId !== targetId || before.id === last.id) return
+    if (Math.abs(Date.now() - new Date(last.created_at).getTime()) > 15000) return
+    const row = document.getElementById(`wavo-msg-${last.id}`)
+    const bubble = row?.querySelector('.dm-bubble, .wavo-space-bubble')
+    if (!bubble) return
+    bubble.style.transformOrigin = row.classList.contains('mine') ? '100% 100%' : '0 100%'
+    arrive(bubble, { scale: 0.86 })
+  }, [messages, targetId])
 
   useEffect(() => {
     if (kind !== 'dm' || !userId || !targetId || !messages.some((m) => m.receiver_id === userId && !m.is_read)) return
@@ -224,7 +241,7 @@ export default function ConversationExperience({ kind, friend, space, userId, me
   }
   const jump = (id) => {
     setInfo(false)
-    document.getElementById(`wavo-msg-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    revealFluid(document.getElementById(`wavo-msg-${id}`))
   }
   const submit = async (event) => {
     const completed = await sendMessage(event, reply?.id || null)
@@ -244,9 +261,9 @@ export default function ConversationExperience({ kind, friend, space, userId, me
     </div>
     <ChatComposer key={chatId} userId={userId} friend={friend} space={space} value={messageText} onChange={setMessageText} onSubmit={submit} replyTo={reply} onCancelReply={() => setReply(null)}/>
     <RailControls kind={kind} targetId={targetId}/>
-    {notice && <button type="button" className="wavo-workspace-notice" onClick={() => setNotice('')}>{notice}</button>}
-    {info && <InfoPanel name={nameLabel} messages={messages} pins={pins} onClose={() => setInfo(false)} onJump={jump} onUnpin={togglePin}/>}
-    {thread && <ThreadPanel parent={thread} replies={messages.filter((m) => m.reply_to === thread.id)} onClose={() => setThread(null)} onReply={() => { setReply(thread); setThread(null) }}/>}
+    <Presence>{notice && <Surface as="button" kind="toast" onDismiss={() => setNotice('')} type="button" className="wavo-workspace-notice" onClick={() => setNotice('')}>{notice}</Surface>}</Presence>
+    <Presence>{info && <InfoPanel name={nameLabel} messages={messages} pins={pins} onClose={() => setInfo(false)} onJump={jump} onUnpin={togglePin}/>}</Presence>
+    <Presence>{thread && <ThreadPanel parent={thread} replies={messages.filter((m) => m.reply_to === thread.id)} onClose={() => setThread(null)} onReply={() => { setReply(thread); setThread(null) }}/>}</Presence>
     {dragging && <div className="wavo-drop-overlay">Drop files to preview and send</div>}
   </div>
 }

@@ -27,6 +27,7 @@ import {
   setPresenceActivity,
 } from './presenceData'
 import './people-dashboard.css'
+import { Knob, Presence, Surface } from './motion'
 
 function initial(name) {
   return String(name || 'W').trim().slice(0, 1).toUpperCase()
@@ -114,7 +115,7 @@ function PresenceEditor({ own, friends, onClose, onSaved }) {
   }
 
   return createPortal(
-    <div className="pd-modal-layer" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
+    <Surface panel=".pd-modal" onDismiss={busy ? undefined : onClose} className="pd-modal-layer" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
       <section className="pd-modal" role="dialog" aria-modal="true" aria-label="Presence settings">
         <header>
           <div><span>Presence 2.0</span><h2>What should your people see?</h2></div>
@@ -159,10 +160,10 @@ function PresenceEditor({ own, friends, onClose, onSaved }) {
 
         <div className="pd-field">
           <strong>Sharing</strong>
-          <button className="pd-toggle-row" onClick={() => setForm({ ...form, share_presence: !form.share_presence })}><span>Share presence</span><i className={form.share_presence ? 'on' : ''}><b /></i></button>
-          <button className="pd-toggle-row" onClick={() => setForm({ ...form, share_activity: !form.share_activity })}><span>Share what I’m doing</span><i className={form.share_activity ? 'on' : ''}><b /></i></button>
-          <button className="pd-toggle-row" onClick={() => setForm({ ...form, share_music: !form.share_music })}><span>Allow music activity</span><i className={form.share_music ? 'on' : ''}><b /></i></button>
-          <button className="pd-toggle-row" onClick={() => setForm({ ...form, share_gaming: !form.share_gaming })}><span>Allow gaming activity</span><i className={form.share_gaming ? 'on' : ''}><b /></i></button>
+          <button className="pd-toggle-row" role="switch" aria-checked={form.share_presence} onClick={() => setForm({ ...form, share_presence: !form.share_presence })}><span>Share presence</span><i className={form.share_presence ? 'on' : ''}><Knob on={form.share_presence} travel={16} /></i></button>
+          <button className="pd-toggle-row" role="switch" aria-checked={form.share_activity} onClick={() => setForm({ ...form, share_activity: !form.share_activity })}><span>Share what I’m doing</span><i className={form.share_activity ? 'on' : ''}><Knob on={form.share_activity} travel={16} /></i></button>
+          <button className="pd-toggle-row" role="switch" aria-checked={form.share_music} onClick={() => setForm({ ...form, share_music: !form.share_music })}><span>Allow music activity</span><i className={form.share_music ? 'on' : ''}><Knob on={form.share_music} travel={16} /></i></button>
+          <button className="pd-toggle-row" role="switch" aria-checked={form.share_gaming} onClick={() => setForm({ ...form, share_gaming: !form.share_gaming })}><span>Allow gaming activity</span><i className={form.share_gaming ? 'on' : ''}><Knob on={form.share_gaming} travel={16} /></i></button>
         </div>
 
         <div className="pd-field">
@@ -188,7 +189,7 @@ function PresenceEditor({ own, friends, onClose, onSaved }) {
         {error && <p className="pd-error">{error}</p>}
         <button className="pd-save" disabled={busy} onClick={save}>{busy ? 'Saving…' : 'Save presence'}</button>
       </section>
-    </div>,
+    </Surface>,
     document.body,
   )
 }
@@ -293,7 +294,7 @@ export default function PeopleDashboard() {
       .sort((a, b) => presenceRank(a) - presenceRank(b))
   }, [friends, presence, userId])
 
-  if (!mount || !session) return settingsOpen && own ? <PresenceEditor own={own} friends={friends} onClose={() => setSettingsOpen(false)} onSaved={() => load()} /> : null
+  if (!mount || !session) return <Presence>{settingsOpen && own && <PresenceEditor own={own} friends={friends} onClose={() => setSettingsOpen(false)} onSaved={() => load()} />}</Presence>
 
   const activeInvites = (together?.invites || []).filter((invite) => new Date(invite.ends_at) > new Date())
   const liveRooms = together?.rooms || []
@@ -367,7 +368,7 @@ export default function PeopleDashboard() {
   return (
     <>
       {createPortal(dashboard, mount)}
-      {settingsOpen && own && <PresenceEditor own={own} friends={friends} onClose={() => setSettingsOpen(false)} onSaved={() => load()} />}
+      <Presence>{settingsOpen && own && <PresenceEditor own={own} friends={friends} onClose={() => setSettingsOpen(false)} onSaved={() => load()} />}</Presence>
     </>
   )
 }

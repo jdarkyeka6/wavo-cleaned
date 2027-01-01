@@ -2,11 +2,12 @@ import { useEffect, useMemo, useState } from "react";
 import { ChatImage, ChatFileAnchor } from "./ChatMedia.jsx";
 import { resolveChatFileUrl } from "./lib/chatFileUrl.js";
 import { trustedMediaUrl } from "./lib/trustedMedia.js";
-import { Search, WifiOff, X, Pin, Clock3, Image as ImageIcon, CalendarClock, UserRoundPen, BellOff, Sparkles, ChevronRight, Flag, Ban, Repeat2, Bot, Mic2, SlidersHorizontal } from "lucide-react";
+import { Search, WifiOff, X, Pin, Image as ImageIcon, CalendarClock, UserRoundPen, BellOff, Sparkles, ChevronRight, Flag, Ban, Repeat2, Bot, Mic2, SlidersHorizontal } from "lucide-react";
 import { getUxPrefs, updateUxPrefs } from "./offline";
 import { supabase } from "./supabaseClient";
 import { readMyProfile } from "./lib/profileReads";
 import { paidTier, proAi } from "./premiumProData";
+import { Presence, Surface } from "./motion";
 
 function norm(v) { return String(v || "").toLowerCase(); }
 function isUuid(v) { return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(v || "")); }
@@ -19,9 +20,8 @@ export function OfflineBanner({ online, queued = 0 }) {
 export function Onboarding({ userId, onCreateSpace, onAddFriend }) {
   const key = `wavo:onboarding:v2:${userId}`;
   const [open, setOpen] = useState(() => { try { return localStorage.getItem(key) !== "done"; } catch { return false; } });
-  if (!open) return null;
   const done = () => { try { localStorage.setItem(key, "done"); } catch { console.info("[wavo] onboarding state could not be persisted"); } setOpen(false); };
-  return <div className="ux-overlay"><section className="ux-sheet onboarding-sheet">
+  return <Presence>{open && <Surface panel=".ux-sheet" onDismiss={done} className="ux-overlay"><section className="ux-sheet onboarding-sheet">
     <button className="sheet-close" onClick={done}><X /></button>
     <div className="wavo-mark">W</div><span className="eyebrow">WELCOME TO WAVO</span><h2>Your people, without the clutter.</h2>
     <div className="onboarding-steps">
@@ -29,19 +29,22 @@ export function Onboarding({ userId, onCreateSpace, onAddFriend }) {
       <button onClick={() => { done(); onCreateSpace(); }}><b>2</b><div><strong>Make a Space</strong><span>Plans, polls, activities and chat live together.</span></div><ChevronRight /></button>
       <div><b>3</b><div><strong>Actually do something</strong><span>Turn conversation into a plan, then keep the memory.</span></div></div>
     </div><button className="primary-btn" onClick={done}>Got it</button>
-  </section></div>;
+  </section></Surface>}</Presence>;
 }
 
-export function UniversalSearch({ open, onClose, data, messages = [], onOpenFriend, onOpenSpace, onOpenTab }) {
+export function UniversalSearch({ open, ...props }) {
+  return <Presence>{open && <SearchSheet {...props} />}</Presence>;
+}
+
+function SearchSheet({ onClose, data, messages = [], onOpenFriend, onOpenSpace, onOpenTab }) {
   const [query, setQuery] = useState("");
-  useEffect(() => { if (open) setQuery(""); }, [open]);
   useEffect(() => {
     function keys(e) {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); open ? onClose() : null; }
-      if (e.key === "Escape" && open) onClose();
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); onClose(); }
+      if (e.key === "Escape") onClose();
     }
     window.addEventListener("keydown", keys); return () => window.removeEventListener("keydown", keys);
-  }, [open, onClose]);
+  }, [onClose]);
   const results = useMemo(() => {
     const q = norm(query).trim(); if (q.length < 1) return [];
     const out = [];
@@ -53,13 +56,12 @@ export function UniversalSearch({ open, onClose, data, messages = [], onOpenFrie
     (messages || []).forEach((x) => { if (norm(x.content).includes(q)) out.push({ kind:"message", id:x.id, title:"Message", sub:x.content }); });
     return out.slice(0, 40);
   }, [query, data, messages]);
-  if (!open) return null;
   const choose = (r) => { if (r.kind === "friend") onOpenFriend(r.item); else if (r.kind === "space") onOpenSpace(r.item); else onOpenTab("home"); onClose(); };
-  return <div className="ux-overlay search-overlay"><section className="ux-sheet search-sheet">
+  return <Surface panel=".ux-sheet" onDismiss={onClose} className="ux-overlay search-overlay"><section className="ux-sheet search-sheet">
     <div className="search-box"><Search /><input autoFocus value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search Wavo"/><button onClick={onClose}><X /></button></div>
     {!query && <div className="search-empty"><Search/><strong>Find anything</strong><span>People, Spaces, messages, plans, posts and Waves.</span><kbd>⌘/Ctrl K</kbd></div>}
     <div className="search-results">{results.map((r) => <button key={`${r.kind}:${r.id}`} onClick={() => choose(r)}><span className="result-kind">{r.kind}</span><div><strong>{r.title}</strong><span>{r.sub}</span></div><ChevronRight /></button>)}</div>
-  </section></div>;
+  </section></Surface>;
 }
 
 export function CatchUpCard({ requests = [], plans = [], polls = [], userId }) {
@@ -87,7 +89,11 @@ export function QuickAccess({ userId, friends, spaces, pins = [], onFriend, onSp
   return <section className="quick-access"><span className="eyebrow">QUICK ACCESS</span><div>{items.map((x) => <button key={`${x.kind}:${x.item.id}`} onClick={() => x.kind === "friend" ? onFriend(x.item) : onSpace(x.item)}>{x.pinned && <Pin size={12}/>}<strong>{x.kind === "friend" ? x.item.username : `${x.item.emoji || "🌊"} ${x.item.name}`}</strong><span>{x.kind === "friend" ? "Message" : "Space"}</span></button>)}</div></section>;
 }
 
-export function ChatTools({ open, onClose, target, kind, messages, pinned, nickname, onTogglePin, onNickname, onSchedule, muted, onMute }) {
+export function ChatTools({ open, ...props }) {
+  return <Presence>{open && props.target && <ChatToolsSheet {...props} />}</Presence>;
+}
+
+function ChatToolsSheet({ onClose, target, kind, messages, pinned, nickname, onTogglePin, onNickname, onSchedule, muted, onMute }) {
   const [tab, setTab] = useState("search");
   const [q, setQ] = useState("");
   const [name, setName] = useState(nickname || "");
@@ -109,16 +115,14 @@ export function ChatTools({ open, onClose, target, kind, messages, pinned, nickn
 
   useEffect(() => {
     setName(nickname || ""); setQ(""); setTab("search"); setStatus(""); setReportReason(""); setReporting(false); setAsk(""); setAiReply("");
-    if (!open) return;
     supabase.auth.getUser().then(async ({ data }) => {
       const uid = data?.user?.id || null; setMe(uid);
       if (!uid) return;
       const { data: profile } = await readMyProfile();
       setTier(paidTier(profile));
     }).catch(() => {});
-  }, [open, target?.id, nickname]);
+  }, [target?.id, nickname]);
 
-  if (!open || !target) return null;
   const premium = ["premium", "plus", "pro"].includes(tier);
   const ai = ["plus", "pro"].includes(tier);
   const cutoff = timeFilter === "day" ? Date.now() - 86400000 : timeFilter === "week" ? Date.now() - 7 * 86400000 : timeFilter === "month" ? Date.now() - 30 * 86400000 : 0;
@@ -200,7 +204,7 @@ export function ChatTools({ open, onClose, target, kind, messages, pinned, nickn
     } catch (err) { setTranscripts((x) => ({ ...x, [message.id]: err?.message || "Transcription failed." })); }
   }
 
-  return <div className="ux-overlay"><section className="ux-sheet chat-tools-sheet"><div className="sheet-handle"/><div className="tool-head"><div><span className="eyebrow">CHAT TOOLS</span><h2>{kind === "dm" ? target.username : target.name}</h2></div><button onClick={onClose}><X/></button></div>
+  return <Surface panel=".ux-sheet" onDismiss={onClose} className="ux-overlay"><section className="ux-sheet chat-tools-sheet"><div className="sheet-handle"/><div className="tool-head"><div><span className="eyebrow">CHAT TOOLS</span><h2>{kind === "dm" ? target.username : target.name}</h2></div><button onClick={onClose}><X/></button></div>
     <div className="tool-tabs"><button className={tab === "search" ? "active" : ""} onClick={() => setTab("search")}><Search/>Search</button><button className={tab === "media" ? "active" : ""} onClick={() => setTab("media")}><ImageIcon/>Media</button><button className={tab === "settings" ? "active" : ""} onClick={() => setTab("settings")}><Sparkles/>More</button></div>
     {status && <div className="wavo-tool-status">{status}</div>}
     {tab === "search" && <><div className="search-box compact"><Search/><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search this conversation"/></div>
@@ -217,19 +221,11 @@ export function ChatTools({ open, onClose, target, kind, messages, pinned, nickn
       </>}
       <div className="pro-ai-tools"><strong><Bot size={16}/> Wavo AI</strong>{ai ? <><button disabled={aiBusy || !messages?.length} onClick={() => runAi("summary")}>{aiBusy ? "Thinking…" : "Summarise this chat"}</button><label>Ask about this conversation<input value={ask} onChange={(e) => setAsk(e.target.value)} placeholder="What time did we agree on?"/><button disabled={aiBusy || !ask.trim()} onClick={() => runAi("ask")}>Ask Wavo</button></label>{aiReply && <div className="ai-reply">{aiReply}</div>}</> : <small>Summaries, chat Q&A and voice transcription are included with Wavo Plus and Pro.</small>}</div>
     </div>}
-  </section></div>;
+  </section></Surface>;
 }
 
 export function ReactionSettings({ userId }) {
   const [prefs, setPrefs] = useState(() => getUxPrefs(userId));
   const choices = ["❤️","😂","🔥","👀","⚡","👍","😭","💀","🎉","🤝"];
   return <div className="reaction-settings"><span>Quick reactions</span><div>{choices.map((e) => <button key={e} className={(prefs.favoriteReactions || []).includes(e) ? "selected" : ""} onClick={() => { const cur = prefs.favoriteReactions || []; const next = cur.includes(e) ? cur.filter((x) => x !== e) : [...cur, e].slice(-4); const p = updateUxPrefs(userId, { favoriteReactions: next }); setPrefs(p); }}>{e}</button>)}</div></div>;
-}
-
-export function PullToRefresh({ onRefresh, children }) {
-  const [start, setStart] = useState(null); const [pull, setPull] = useState(0);
-  const touchStart = (e) => { if (window.scrollY <= 0) setStart(e.touches[0].clientY); };
-  const touchMove = (e) => { if (start == null) return; setPull(Math.max(0, Math.min(80, (e.touches[0].clientY - start) * 0.45))); };
-  const touchEnd = async () => { const should = pull > 55; setStart(null); setPull(0); if (should) await onRefresh(); };
-  return <div className="pull-shell" onTouchStart={touchStart} onTouchMove={touchMove} onTouchEnd={touchEnd}><div className="pull-indicator" style={{ transform:`translateY(${pull - 32}px)`, opacity:pull/55 }}><Clock3 size={16}/> Refresh</div>{children}</div>;
 }

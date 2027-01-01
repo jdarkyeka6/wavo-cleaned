@@ -6,6 +6,7 @@ import { PUBLIC_PROFILES, readMyProfile } from './lib/profileReads'
 import { proAi } from './premiumProData'
 import { APPLE_PRODUCTS, isNativeIOS, loadStoreProducts, purchaseAppleTier, startWebCheckout } from './storePurchases'
 import './plus-plan.css'
+import { Presence, Surface } from './motion'
 
 const PLAN_HOST = 'data-wavo-plus-plan-host'
 const AI_HOST = 'data-wavo-plus-ai-host'
@@ -232,8 +233,8 @@ export default function PlusPlanEnhancement() {
     }
   }
 
-  const aiSheet = aiOpen && typeof document !== 'undefined' ? createPortal(
-    <div className="wavo-ai-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && setAiOpen(false)}>
+  const aiSheet = typeof document !== 'undefined' ? createPortal(
+    <Presence>{aiOpen && <Surface panel=".wavo-ai-sheet" onDismiss={() => setAiOpen(false)} className="wavo-ai-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && setAiOpen(false)}>
       <section className="wavo-ai-sheet" role="dialog" aria-modal="true" aria-label="Wavo AI">
         <div className="wavo-ai-grabber" />
         <div className="wavo-ai-sheet-head">
@@ -258,7 +259,7 @@ export default function PlusPlanEnhancement() {
 
         {audio.length > 0 && <div className="wavo-ai-audio"><strong><Mic2 size={14}/> Voice transcription</strong>{audio.map((message) => <div className="wavo-ai-audio-item" key={message.id}><button type="button" onClick={() => transcribe(message)}>Transcribe voice note</button>{transcripts[message.id] && <p>{transcripts[message.id]}</p>}</div>)}</div>}
       </section>
-    </div>,
+    </Surface>}</Presence>,
     document.body,
   ) : null
 

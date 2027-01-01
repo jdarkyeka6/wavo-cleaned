@@ -18,6 +18,7 @@ import { supabase } from "./supabaseClient";
 import { getUxPrefs, updateUxPrefs } from "./offline";
 import { CORE_FEATURES, DEFAULT_CORE_FEATURES, getCoreFeature, normalizeCoreFeatures } from "./coreFeatures";
 import "./personalized-core.css";
+import { Presence, Surface, revealFluid } from "./motion";
 
 const ICONS = {
   messages: MessageCircle,
@@ -51,7 +52,7 @@ function clickButtonContaining(selector, label) {
 
 function scrollToHomeSection(title) {
   const heading = [...document.querySelectorAll(".home-screen .section-heading h2")].find((node) => node.textContent?.trim().toLowerCase() === title.toLowerCase());
-  heading?.closest("section")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  revealFluid(heading?.closest("section"), "start");
 }
 
 function openTogetherTab(label) {
@@ -116,7 +117,7 @@ function CoreEditor({ selected, onClose, onSave }) {
   }
 
   return (
-    <div className="core-editor-layer" role="dialog" aria-modal="true" aria-label="Customize your Wavo Core">
+    <Surface panel=".core-editor-sheet" onDismiss={onClose} className="core-editor-layer" role="dialog" aria-modal="true" aria-label="Customize your Wavo Core">
       <section className="core-editor-sheet">
         <header><div><span className="eyebrow">YOUR WAVO</span><h2>Customize Core</h2><p>Pick 3–6 things. Wavo will never move them by itself.</p></div><button className="core-close" onClick={onClose} aria-label="Close"><X size={20} /></button></header>
         <div className="core-editor-order">
@@ -134,7 +135,7 @@ function CoreEditor({ selected, onClose, onSave }) {
         </div>
         <footer><span>{draft.length}/6 in Core</span><button className="primary-btn" onClick={() => onSave(draft)}>Save Core</button></footer>
       </section>
-    </div>
+    </Surface>
   );
 }
 
@@ -148,7 +149,7 @@ function CoreOnboarding({ step, setStep, draft, setDraft, onFinish }) {
   }
 
   return (
-    <div className="ux-overlay core-onboarding-layer" role="dialog" aria-modal="true" aria-label="Set up your Wavo Core">
+    <Surface panel=".core-onboarding" className="ux-overlay core-onboarding-layer" role="dialog" aria-modal="true" aria-label="Set up your Wavo Core">
       <section className="ux-sheet onboarding-sheet core-onboarding">
         <div className="core-onboarding-progress"><i className="active" /><i className={step >= 1 ? "active" : ""} /><i className={step >= 2 ? "active" : ""} /></div>
 
@@ -183,7 +184,7 @@ function CoreOnboarding({ step, setStep, draft, setDraft, onFinish }) {
           <div className="core-onboarding-actions"><button className="text-btn" onClick={() => setStep(1)}>Back</button><button className="primary-btn" onClick={onFinish}>Finish setup</button></div>
         </>}
       </section>
-    </div>
+    </Surface>
   );
 }
 
@@ -337,7 +338,7 @@ export default function PersonalizedCore() {
 
   return <>
     {content}
-    {onboardingOpen && <CoreOnboarding step={onboardingStep} setStep={setOnboardingStep} draft={onboardingDraft} setDraft={setOnboardingDraft} onFinish={finishOnboarding} />}
-    {editing && !onboardingOpen && <CoreEditor selected={core} onClose={() => setEditing(false)} onSave={save} />}
+    <Presence>{onboardingOpen && <CoreOnboarding step={onboardingStep} setStep={setOnboardingStep} draft={onboardingDraft} setDraft={setOnboardingDraft} onFinish={finishOnboarding} />}</Presence>
+    <Presence>{editing && !onboardingOpen && <CoreEditor selected={core} onClose={() => setEditing(false)} onSave={save} />}</Presence>
   </>;
 }

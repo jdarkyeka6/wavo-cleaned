@@ -60,10 +60,6 @@
   cursor: pointer;
 }
 
-.wavo-delete-account-button:active {
-  transform: translateY(1px);
-}
-
 .wavo-delete-backdrop {
   position: fixed;
   inset: 0;

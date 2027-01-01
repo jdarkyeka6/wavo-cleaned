@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   Bell,
@@ -67,11 +67,16 @@ import AuthScreen from "./AuthScreen";
 import ConversationExperience from "./ConversationExperience";
 import CommandPalette from "./CommandPalette";
 import "./mobile-ux.css";
-import { OfflineBanner, Onboarding, UniversalSearch, QuickAccess, ChatTools, ReactionSettings, PullToRefresh } from "./MobileUX";
+import { OfflineBanner, Onboarding, UniversalSearch, QuickAccess, ChatTools, ReactionSettings } from "./MobileUX";
 import { cacheAppData, loadCachedAppData, cacheMessages, loadCachedMessages, getDraft, setDraft, getUxPrefs, updateUxPrefs, rememberRecent, queueOutbox, getOutbox, removeOutboxItem } from "./offline";
 import { getChatPins, setChatPinned, getNicknames, setNickname, deleteDmMessage, deleteSpaceMessage, scheduleDmMessage, markDmRead } from "./uxData";
+import { DeepPage, FluidBar, Presence, PullToRefresh, Surface, TabPill, ToggleRow, useTabMotion } from "./motion";
+import { useOptimisticData } from "./useOptimisticData";
+import { nextReaction } from "./lib/optimistic";
+import { useIsMobileUi } from "./lib/useUiMode";
 
 const GENERIC_ERROR = "Sorry, something went wrong. Please try again.";
+const NO_DATA = { profile: null, friends: [], requests: [], invitations: [], spaces: [], posts: [], waves: [], plans: [], polls: [], activities: [], privacy: null, locations: [], pins: [], nicknames: {} };
 const CREATE_TYPES = [
   { id: "post", label: "Post", hint: "Share something that stays", icon: MessageCircle },
   { id: "wave", label: "Wave", hint: "Share something quick", icon: Sparkles },
@@ -116,24 +121,26 @@ function formatPlanTime(ts) {
 }
 
 function Toast({ message, onClose }) {
-  if (!message) return null;
-  return (
-    <button className="toast" onClick={onClose}>
+  return <Presence>{message && (
+    <Surface as="button" kind="toast" className="toast" onDismiss={onClose} onClick={onClose}>
       {message}
-    </button>
-  );
+    </Surface>
+  )}</Presence>;
 }
 
+const TABS = [
+  ["home", "Home", Home],
+  ["spaces", "Spaces", Users],
+  ["inbox", "Inbox", MessageCircle],
+  ["you", "You", User],
+];
+const tabIndex = (tab) => TABS.findIndex(([id]) => id === tab);
+
 function BottomNav({ tab, setTab }) {
-  const items = [
-    ["home", "Home", Home],
-    ["spaces", "Spaces", Users],
-    ["inbox", "Inbox", MessageCircle],
-    ["you", "You", User],
-  ];
   return (
     <nav className="bottom-nav">
-      {items.map(([id, label, Icon]) => (
+      <TabPill index={tabIndex(tab)} count={TABS.length} onPick={(index) => setTab(TABS[index][0])} />
+      {TABS.map(([id, label, Icon]) => (
         <button key={id} className={tab === id ? "active" : ""} onClick={() => setTab(id)}>
           <Icon size={20} />
           <span>{label}</span>
@@ -193,7 +200,7 @@ function PollCard({ poll, userId, onVote }) {
           const pct = total ? Math.round((count / total) * 100) : 0;
           return (
             <button key={option.id} className={myVotes.has(option.id) ? "poll-option selected" : "poll-option"} onClick={() => onVote(poll, option.id)}>
-              <span>{option.label}</span><strong>{pct}%</strong><i style={{ width: `${pct}%` }} />
+              <span>{option.label}</span><strong>{pct}%</strong><FluidBar percent={pct} />
             </button>
           );
         })}
@@ -496,6 +503,10 @@ function WavoWrapped({userId,announce=false,invitationOnly=false}) {
 function HomeScreen({ profile, friends, spaces, posts, waves, plans, polls, requests, activities, pins, userId, actions }) {
   const upcoming = plans.filter((p) => new Date(p.starts_at) >= new Date()).slice(0, 4);
   const needsVote = polls.filter((p) => !(p.votes || []).some((v) => v.user_id === userId)).slice(0, 2);
+  // A poll you answer here stays, so you see the result under your finger.
+  const [answered, setAnswered] = useState([]);
+  const shownPolls = polls.filter((p) => answered.includes(p.id) || needsVote.includes(p));
+  const vote = (poll, option) => { setAnswered((ids) => ids.includes(poll.id) ? ids : [...ids, poll.id]); return actions.vote(poll, option); };
   return (
     <div className="screen home-screen">
       <section className="home-summary">
@@ -523,7 +534,7 @@ function HomeScreen({ profile, friends, spaces, posts, waves, plans, polls, requ
         {upcoming.length ? <div className="cards-stack">{upcoming.map((plan) => <PlanCard key={plan.id} plan={plan} userId={userId} onRsvp={actions.rsvp} onShareLocation={actions.shareLocation} />)}</div> : <div className="empty-card"><CalendarDays /><strong>Nothing planned yet</strong><span>Make a plan and stop losing decisions inside 150 messages.</span><button onClick={() => actions.openCreate("plan")}>Create a plan</button></div>}
       </section>
 
-      {needsVote.map((poll) => <PollCard key={poll.id} poll={poll} userId={userId} onVote={actions.vote} />)}
+      {shownPolls.map((poll) => <PollCard key={poll.id} poll={poll} userId={userId} onVote={vote} />)}
 
 
       <details className="secondary-panel">
@@ -563,41 +574,43 @@ function SpaceInvitations({ invitations, friends, onRespond }) {
   })}</div></section>;
 }
 
-function SpacesScreen({ spaces, invitations = [], friends = [], selectedSpace, setSelectedSpace, messages, messageText, setMessageText, sendMessage, plans, polls, activities, userId, actions }) {
-  if (selectedSpace) {
-    const spacePlans = plans.filter((p) => p.group_id === selectedSpace.id);
-    const spacePolls = polls.filter((p) => p.group_id === selectedSpace.id);
-    const spaceActivities = activities.filter((a) => a.group_id === selectedSpace.id);
-    return (
-      <div className="screen space-conversation-screen">
-        <div className="mobile-detail-bar"><button className="back-button" onClick={() => setSelectedSpace(null)}><ChevronLeft size={18} /> Spaces</button><button className="mobile-tools-button" onClick={() => actions.openChatTools("space", selectedSpace)} aria-label="Space tools"><Settings size={18}/></button></div>
-        <section className="space-hero">
-          <div className="space-emoji large">{selectedSpace.emoji || "🌊"}</div>
-          <div><span className="eyebrow">SPACE</span><h1>{selectedSpace.name}</h1><p>{selectedSpace.description || "Your shared corner of Wavo."}</p></div>
-        </section>
-        <details className="compact-action-menu">
-          <summary><Plus size={18} /><span>Create in this Space</span></summary>
-          <div className="compact-action-grid">
-            <button onClick={() => actions.openCreate("plan", selectedSpace.id)}><CalendarDays />Plan</button>
-            <button onClick={() => actions.openCreate("poll", selectedSpace.id)}><Check />Poll</button>
-            <button onClick={() => actions.openCreate("activity", selectedSpace.id)}><Gamepad2 />Activity</button>
-            <button onClick={() => actions.openCreate("wave", selectedSpace.id)}><Sparkles />Wave</button>
+function SpaceRoom({ selectedSpace, onBack, messages, messageText, setMessageText, sendMessage, plans, polls, activities, userId, actions }) {
+  const spacePlans = plans.filter((p) => p.group_id === selectedSpace.id);
+  const spacePolls = polls.filter((p) => p.group_id === selectedSpace.id);
+  const spaceActivities = activities.filter((a) => a.group_id === selectedSpace.id);
+  return (
+    <div className="screen space-conversation-screen">
+      <div className="mobile-detail-bar"><button className="back-button" onClick={onBack}><ChevronLeft size={18} /> Spaces</button><button className="mobile-tools-button" onClick={() => actions.openChatTools("space", selectedSpace)} aria-label="Space tools"><Settings size={18}/></button></div>
+      <section className="space-hero">
+        <div className="space-emoji large">{selectedSpace.emoji || "🌊"}</div>
+        <div><span className="eyebrow">SPACE</span><h1>{selectedSpace.name}</h1><p>{selectedSpace.description || "Your shared corner of Wavo."}</p></div>
+      </section>
+      <details className="compact-action-menu">
+        <summary><Plus size={18} /><span>Create in this Space</span></summary>
+        <div className="compact-action-grid">
+          <button onClick={() => actions.openCreate("plan", selectedSpace.id)}><CalendarDays />Plan</button>
+          <button onClick={() => actions.openCreate("poll", selectedSpace.id)}><Check />Poll</button>
+          <button onClick={() => actions.openCreate("activity", selectedSpace.id)}><Gamepad2 />Activity</button>
+          <button onClick={() => actions.openCreate("wave", selectedSpace.id)}><Sparkles />Wave</button>
+        </div>
+      </details>
+      {(spacePlans.length > 0 || spacePolls.length > 0 || spaceActivities.length > 0) && (
+        <details className="space-conversation-extras">
+          <summary><span>Plans, decisions & activities</span><Plus size={16} /></summary>
+          <div className="space-conversation-extras-content">
+          {spacePlans.length > 0 && <section><div className="section-heading"><h2>Plans</h2></div><div className="cards-stack">{spacePlans.slice(0, 3).map((p) => <PlanCard key={p.id} plan={p} userId={userId} onRsvp={actions.rsvp} onShareLocation={actions.shareLocation} />)}</div></section>}
+          {spacePolls.length > 0 && <section><div className="section-heading"><h2>Decisions</h2></div>{spacePolls.slice(0, 2).map((p) => <PollCard key={p.id} poll={p} userId={userId} onVote={actions.vote} />)}</section>}
+          {spaceActivities.length > 0 && <section><div className="section-heading"><h2>Activities</h2></div><div className="mini-grid">{spaceActivities.map((a) => <div key={a.id} className="mini-card"><Gamepad2 /><strong>{a.title}</strong><span>{a.type.replaceAll("_", " ")}</span></div>)}</div></section>}
           </div>
         </details>
-        {(spacePlans.length > 0 || spacePolls.length > 0 || spaceActivities.length > 0) && (
-          <details className="space-conversation-extras">
-            <summary><span>Plans, decisions & activities</span><Plus size={16} /></summary>
-            <div className="space-conversation-extras-content">
-            {spacePlans.length > 0 && <section><div className="section-heading"><h2>Plans</h2></div><div className="cards-stack">{spacePlans.slice(0, 3).map((p) => <PlanCard key={p.id} plan={p} userId={userId} onRsvp={actions.rsvp} onShareLocation={actions.shareLocation} />)}</div></section>}
-            {spacePolls.length > 0 && <section><div className="section-heading"><h2>Decisions</h2></div>{spacePolls.slice(0, 2).map((p) => <PollCard key={p.id} poll={p} userId={userId} onVote={actions.vote} />)}</section>}
-            {spaceActivities.length > 0 && <section><div className="section-heading"><h2>Activities</h2></div><div className="mini-grid">{spaceActivities.map((a) => <div key={a.id} className="mini-card"><Gamepad2 /><strong>{a.title}</strong><span>{a.type.replaceAll("_", " ")}</span></div>)}</div></section>}
-            </div>
-          </details>
-        )}
-        <ConversationExperience kind="space" space={selectedSpace} userId={userId} messages={messages} messageText={messageText} setMessageText={setMessageText} sendMessage={sendMessage} onTools={() => actions.openChatTools("space", selectedSpace)} name={selectedSpace.name} Avatar={Avatar}/>
-      </div>
-    );
-  }
+      )}
+      <ConversationExperience kind="space" space={selectedSpace} userId={userId} messages={messages} messageText={messageText} setMessageText={setMessageText} sendMessage={sendMessage} onTools={() => actions.openChatTools("space", selectedSpace)} name={selectedSpace.name} Avatar={Avatar}/>
+    </div>
+  );
+}
+
+function SpacesScreen({ spaces, invitations = [], friends = [], setSelectedSpace, room, actions }) {
+  if (room) return room;
 
   return (
     <div className="screen">
@@ -608,7 +621,7 @@ function SpacesScreen({ spaces, invitations = [], friends = [], selectedSpace, s
   );
 }
 
-function InboxScreen({ friends, requests, invitations = [], selectedFriend, setSelectedFriend, messages, messageText, setMessageText, sendMessage, userId, actions, nicknames = {} }) {
+function InboxScreen({ friends, requests, invitations = [], setSelectedFriend, room, userId, actions }) {
   const [search, setSearch] = useState("");
   const [results, setResults] = useState([]);
   const [searching, setSearching] = useState(false);
@@ -620,14 +633,7 @@ function InboxScreen({ friends, requests, invitations = [], selectedFriend, setS
     setSearching(false);
   }
 
-  if (selectedFriend) {
-    return <ConversationExperience
-      kind="dm" friend={selectedFriend} userId={userId} messages={messages}
-      messageText={messageText} setMessageText={setMessageText} sendMessage={sendMessage}
-      onBack={() => setSelectedFriend(null)} onTools={() => actions.openChatTools("dm", selectedFriend)}
-      name={nicknames[selectedFriend.id] || selectedFriend.username} Avatar={Avatar}
-    />;
-  }
+  if (room) return room;
 
   return (
     <div className="screen">
@@ -692,10 +698,6 @@ function ProfileScreen({ profile, posts, userId, onPostReact, onPostDelete, onNe
   );
 }
 
-function ToggleRow({ label, value, onChange }) {
-  return <button type="button" className="toggle-row" onClick={() => onChange(!value)}><span>{label}</span><i className={value ? "toggle on" : "toggle"}><b /></i></button>;
-}
-
 function CreateModal({ mode, setMode, spaces, friends, presetSpace, onClose, onCreated, userId }) {
   const [busy, setBusy] = useState(false);
   const [createError, setCreateError] = useState("");
@@ -727,7 +729,7 @@ function CreateModal({ mode, setMode, spaces, friends, presetSpace, onClose, onC
   const needSpace = ["plan", "poll", "activity"].includes(mode) || (mode === "wave" && form.audience === "space");
 
   return (
-    <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <Surface panel=".create-modal" onDismiss={onClose} className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="create-modal">
         <div className="modal-grabber" />
         <div className="modal-head"><div><span className="eyebrow">START SOMETHING</span><h2>{mode ? CREATE_TYPES.find((t) => t.id === mode)?.label : "Create"}</h2></div><button className="icon-button" onClick={onClose}><X /></button></div>
@@ -774,7 +776,7 @@ function CreateModal({ mode, setMode, spaces, friends, presetSpace, onClose, onC
           </form>
         )}
       </div>
-    </div>
+    </Surface>
   );
 }
 
@@ -782,7 +784,6 @@ export default function App() {
   const [session, setSession] = useState(null);
   const [booting, setBooting] = useState(true);
   const [tab, setTab] = useState("home");
-  const [data, setData] = useState({ profile: null, friends: [], requests: [], invitations: [], spaces: [], posts: [], waves: [], plans: [], polls: [], activities: [], privacy: null, locations: [], pins: [], nicknames: {} });
   const [createMode, setCreateMode] = useState(false);
   const [presetSpace, setPresetSpace] = useState(null);
   const [selectedFriend, setSelectedFriend] = useState(null);
@@ -796,6 +797,9 @@ export default function App() {
   const [undoSend, setUndoSend] = useState(null);
 
   const userId = session?.user?.id;
+  const { view: data, setSaved: setData, commit, current, age, queue } = useOptimisticData(NO_DATA, userId);
+  const isMobile = useIsMobileUi();
+  const content = useRef(null);
 
   useEffect(() => {
     const setConnection = () => setOnline(navigator.onLine);
@@ -815,6 +819,7 @@ export default function App() {
 
   async function refresh() {
     if (!userId) return;
+    const startedAt = age.current;
     try {
       const [profile, friends, requests, spaces, privacy, pins, nicknames, invitations] = await Promise.all([
         getProfile(userId), getFriends(userId), getIncomingFriendRequests(userId), getSpaces(userId), getPrivacySettings(userId), getChatPins(userId), getNicknames(userId), getSpaceInvitations(userId),
@@ -823,6 +828,8 @@ export default function App() {
         getPosts(userId, friends), getWaves(), getPlans(userId, spaces), getPolls(), getActivities(), getActiveLocationShares(),
       ]);
       const next = { profile, friends, requests, invitations, spaces, posts, waves, plans, polls, activities, privacy, locations, pins, nicknames };
+      // Something was saved while this was being read: it may be missing here.
+      if (age.current !== startedAt) return refresh();
       setData(next);
       cacheAppData(userId, next);
     } catch (err) {
@@ -832,6 +839,9 @@ export default function App() {
       else setToast(GENERIC_ERROR);
     }
   }
+
+  const latestRefresh = useRef(refresh);
+  useEffect(() => { latestRefresh.current = refresh; });
 
   useEffect(() => {
     if (!userId) return;
@@ -849,25 +859,30 @@ export default function App() {
     const chatId = [userId, selectedFriend.id].sort().join("_");
     const cacheKey = `dm:${chatId}`;
     const cached = loadCachedMessages(userId, cacheKey);
-    if (cached.length) setMessages(cached);
+    setMessages(cached);
+    let here = true;
     setMessageText(getDraft(userId, cacheKey));
     markDmRead(userId, selectedFriend.id).catch(() => {});
-    const load = () => getDmMessages(userId, selectedFriend.id).then((r) => { setMessages(r.messages); cacheMessages(userId, cacheKey, r.messages); }).catch(() => {});
+    // A late answer must not land in another chat that was opened meanwhile.
+    const show = (rows) => { if (here) setMessages(rows); };
+    const load = () => getDmMessages(userId, selectedFriend.id).then((r) => { show(r.messages); cacheMessages(userId, cacheKey, r.messages); }).catch(() => {});
     load();
     const channel = supabase.channel(`wavo-dm:${chatId}`).on("postgres_changes", { event: "*", schema: "public", table: "messages", filter: `chat_id=eq.${chatId}` }, load).subscribe();
-    return () => { supabase.removeChannel(channel); };
+    return () => { here = false; supabase.removeChannel(channel); };
   }, [userId, selectedFriend]);
 
   useEffect(() => {
     if (!selectedSpace) { if (!selectedFriend) setMessages([]); return; }
     const cacheKey = `space:${selectedSpace.id}`;
     const cached = loadCachedMessages(userId, cacheKey);
-    if (cached.length) setMessages(cached);
+    setMessages(cached);
+    let here = true;
     setMessageText(getDraft(userId, cacheKey));
-    const load = () => getSpaceMessages(selectedSpace.id).then((rows) => { setMessages(rows); cacheMessages(userId, cacheKey, rows); }).catch(() => {});
+    const show = (rows) => { if (here) setMessages(rows); };
+    const load = () => getSpaceMessages(selectedSpace.id).then((rows) => { show(rows); cacheMessages(userId, cacheKey, rows); }).catch(() => {});
     load();
     const channel = supabase.channel(`wavo-space:${selectedSpace.id}`).on("postgres_changes", { event: "*", schema: "public", table: "group_messages", filter: `group_id=eq.${selectedSpace.id}` }, load).subscribe();
-    return () => { supabase.removeChannel(channel); };
+    return () => { here = false; supabase.removeChannel(channel); };
   }, [selectedSpace, userId]);
 
   // Premium chat widgets now refresh on navigation instead of polling
@@ -900,19 +915,34 @@ export default function App() {
     return () => { cancelled = true; };
   }, [userId, online]);
 
+  // Show a tap now, save it, and only then read everything again. If saving
+  // fails it goes back to how it was, and you are told.
+  const save = useCallback(async (change, job, message = GENERIC_ERROR) => {
+    try {
+      await commit(change, job);
+      return true;
+    } catch (err) {
+      console.error(`[wavo] ${change.type}`, err);
+      setToast(message);
+      return false;
+    } finally {
+      if (!queue.busy) latestRefresh.current();
+    }
+  }, [commit, queue]);
+
   const actions = useMemo(() => ({
     openCreate: (mode = null, spaceId = null) => { setPresetSpace(spaceId); setCreateMode(mode || true); },
     openFriend: (friend) => { rememberRecent(userId, "friend", friend.id); setTab("inbox"); setSelectedSpace(null); setSelectedFriend(friend); },
     openSpace: (space) => { rememberRecent(userId, "space", space.id); setTab("spaces"); setSelectedFriend(null); setSelectedSpace(space); },
     openChatTools: (kind, target) => setChatToolTarget({ kind, target }),
     respondInvitation: async (id, accept) => { try { await respondSpaceInvitation(id, accept); await refresh(); setToast(accept ? "Space joined" : "Invitation declined"); } catch (err) { console.error("[wavo] invitation", err); setToast("Could not respond to this invitation. Please refresh and try again."); } },
-    respondRequest: async (id, status) => { await respondFriendRequest(id, status); await refresh(); setToast(status === "accepted" ? "Friend added" : "Request updated"); },
+    respondRequest: async (id, status) => { if (await save({ type: "requestAnswered", id }, () => respondFriendRequest(id, status))) setToast(status === "accepted" ? "Friend added" : "Request updated"); },
     addFriend: async (receiverId) => { await sendFriendRequest(userId, receiverId); setToast("Friend request sent"); },
-    rsvp: async (planId, response) => { await setRsvp(userId, planId, response); await refresh(); },
-    vote: async (poll, optionId) => { await votePoll(userId, poll, optionId); await refresh(); },
-    react: async (waveId, emoji) => { await reactToWave(userId, waveId, emoji); await refresh(); },
-    reactPost: async (postId, emoji) => { await reactToPost(userId, postId, emoji); await refresh(); },
-    deletePost: async (postId) => { await deletePost(userId, postId); await refresh(); setToast("Post deleted"); },
+    rsvp: (planId, response) => save({ type: "rsvp", id: planId, response }, () => setRsvp(userId, planId, response)),
+    vote: (poll, optionId) => save({ type: "vote", id: poll.id, option: optionId }, () => votePoll(userId, poll, optionId)),
+    react: (waveId, emoji) => save({ type: "waveReaction", id: waveId, emoji }, () => reactToWave(userId, waveId, emoji)),
+    reactPost: (postId, emoji) => save({ type: "postReaction", id: postId, emoji: nextReaction(current.current.posts.find((post) => post.id === postId), userId, emoji) }, () => reactToPost(userId, postId, emoji)),
+    deletePost: async (postId) => { if (await save({ type: "postDeleted", id: postId }, () => deletePost(userId, postId))) setToast("Post deleted"); },
     shareLocation: async (plan) => {
       if (!navigator.geolocation) return setToast("Location isn't available on this device.");
       navigator.geolocation.getCurrentPosition(async (pos) => {
@@ -924,7 +954,7 @@ export default function App() {
         } catch (err) { console.error(err); setToast(GENERIC_ERROR); }
       }, () => setToast("Location permission wasn't granted."), { enableHighAccuracy: data.privacy?.location_default === "precise", timeout: 10000 });
     },
-  }), [userId, data.privacy]);
+  }), [userId, data.privacy, save]);
 
   async function sendCurrentMessage(e, replyTo = null) {
     e.preventDefault();
@@ -1011,7 +1041,7 @@ export default function App() {
   }
 
   async function updatePrivacy(patch) {
-    try { const privacy = await updatePrivacySettings(userId, patch); setData((prev) => ({ ...prev, privacy })); } catch (err) { console.error(err); setToast(GENERIC_ERROR); }
+    await save({ type: "privacy", patch }, () => updatePrivacySettings(userId, patch));
   }
 
   async function enableNotifications() {
@@ -1029,10 +1059,12 @@ export default function App() {
     setToast("Location sharing stopped");
   }
 
+  const isDeepView = Boolean((tab === "inbox" && selectedFriend) || (tab === "spaces" && selectedSpace));
+  useTabMotion(content, tabIndex(tab), isDeepView);
+
   if (booting) return <main className="splash"><div className="wavo-mark">W</div><span>Loading Wavo</span></main>;
   if (!session) return <AuthScreen onReady={setSession} />;
 
-  const isDeepView = (tab === "inbox" && selectedFriend) || (tab === "spaces" && selectedSpace);
   const isSupportSession = typeof window !== "undefined" && sessionStorage.getItem("wavo_support_session") === "1";
 
   async function endSupportSession() {
@@ -1044,9 +1076,39 @@ export default function App() {
   const currentToolPinned = chatToolTarget ? data.pins.some((p) => p.kind === (chatToolTarget.kind === "dm" ? "dm" : "space") && p.target_id === String(chatToolTarget.target.id)) : false;
   const currentToolMuted = chatToolTarget?.kind === "space" ? Boolean(uxPrefs.mutedSpaces?.[chatToolTarget.target.id]) : false;
 
+  const closeRoom = () => { setSelectedFriend(null); setSelectedSpace(null); };
+  const chat = { messages, messageText, setMessageText, sendMessage: sendCurrentMessage, userId, actions };
+  let room = null;
+  if (isDeepView && tab === "inbox") {
+    room = <ConversationExperience kind="dm" friend={selectedFriend} {...chat} onBack={closeRoom} onTools={() => actions.openChatTools("dm", selectedFriend)} name={data.nicknames[selectedFriend.id] || selectedFriend.username} Avatar={Avatar} />;
+  } else if (isDeepView) {
+    room = <SpaceRoom selectedSpace={selectedSpace} {...chat} onBack={closeRoom} plans={data.plans} polls={data.polls} activities={data.activities} />;
+  }
+  // On a phone the list stays where it is and the chat slides over it, so you
+  // can pull it back and see where you are going. A desktop window swaps them.
+  const inlineRoom = isMobile ? null : room;
+  const banner = <OfflineBanner online={online} queued={getOutbox(userId).length} />;
+
   return (
-    <main className="app-shell">
-      <OfflineBanner online={online} queued={getOutbox(userId).length} />
+    <>
+      <main className="app-shell" data-fluid-base={isMobile ? "" : undefined}>
+        {banner}
+        <WavoWrapped key={"invite-"+userId} userId={userId} announce invitationOnly />
+        {!inlineRoom && <Header pendingCount={data.requests.length + (data.invitations || []).length} onBell={() => setTab("inbox")} onSearch={() => setSearchOpen(true)} onCreate={() => actions.openCreate()} />}
+        <PullToRefresh onRefresh={refresh}><div className="app-content" ref={content}>
+          {tab === "home" && <HomeScreen {...data} userId={userId} actions={actions} />}
+          {tab === "spaces" && <SpacesScreen spaces={data.spaces} invitations={data.invitations} friends={data.friends} setSelectedSpace={setSelectedSpace} room={inlineRoom} actions={actions} />}
+          {tab === "inbox" && <InboxScreen friends={data.friends} requests={data.requests} invitations={data.invitations} setSelectedFriend={setSelectedFriend} room={inlineRoom} userId={userId} actions={actions} />}
+          {tab === "you" && <ProfileScreen profile={data.profile} posts={data.posts.filter((p) => p.author_id === userId)} userId={userId} onPostReact={actions.reactPost} onPostDelete={actions.deletePost} onNewPost={() => actions.openCreate("post")} privacy={data.privacy} locations={data.locations.filter((l) => l.owner_id === userId)} onPrivacy={updatePrivacy} onProfileSaved={refresh} onEnableNotifications={enableNotifications} onStopLocations={stopLocations} onLogout={() => supabase.auth.signOut()} />}
+        </div></PullToRefresh>
+        {!inlineRoom && <BottomNav tab={tab} setTab={(next) => { setTab(next); closeRoom(); }} />}
+      </main>
+      <Presence>{isMobile && room && <DeepPage onBack={closeRoom}>
+        <div className="app-shell">
+          {banner}
+          <div className="pull-shell"><div className="app-content">{room}</div></div>
+        </div>
+      </DeepPage>}</Presence>
       {isSupportSession && (
         <button
           type="button"
@@ -1077,22 +1139,13 @@ export default function App() {
           <LogOut size={15} /> Log out
         </button>
       )}
-      <WavoWrapped key={"invite-"+userId} userId={userId} announce invitationOnly />
-      {!isDeepView && <Header pendingCount={data.requests.length + (data.invitations || []).length} onBell={() => setTab("inbox")} onSearch={() => setSearchOpen(true)} onCreate={() => actions.openCreate()} />}
-      <PullToRefresh onRefresh={refresh}><div className="app-content">
-        {tab === "home" && <HomeScreen {...data} userId={userId} actions={actions} />}
-        {tab === "spaces" && <SpacesScreen spaces={data.spaces} invitations={data.invitations} friends={data.friends} selectedSpace={selectedSpace} setSelectedSpace={setSelectedSpace} messages={messages} messageText={messageText} setMessageText={setMessageText} sendMessage={sendCurrentMessage} plans={data.plans} polls={data.polls} activities={data.activities} userId={userId} actions={actions} />}
-        {tab === "inbox" && <InboxScreen friends={data.friends} requests={data.requests} invitations={data.invitations} selectedFriend={selectedFriend} setSelectedFriend={setSelectedFriend} messages={messages} messageText={messageText} setMessageText={setMessageText} sendMessage={sendCurrentMessage} userId={userId} actions={actions} nicknames={data.nicknames} />}
-        {tab === "you" && <ProfileScreen profile={data.profile} posts={data.posts.filter((p) => p.author_id === userId)} userId={userId} onPostReact={actions.reactPost} onPostDelete={actions.deletePost} onNewPost={() => actions.openCreate("post")} privacy={data.privacy} locations={data.locations.filter((l) => l.owner_id === userId)} onPrivacy={updatePrivacy} onProfileSaved={refresh} onEnableNotifications={enableNotifications} onStopLocations={stopLocations} onLogout={() => supabase.auth.signOut()} />}
-      </div></PullToRefresh>
-      {!isDeepView && <BottomNav tab={tab} setTab={(next) => { setTab(next); if (next !== "spaces") setSelectedSpace(null); if (next !== "inbox") setSelectedFriend(null); }} />}
-      {createMode && <CreateModal mode={createMode === true ? null : createMode} setMode={setCreateMode} spaces={data.spaces} friends={data.friends} presetSpace={presetSpace} onClose={() => { setCreateMode(false); setPresetSpace(null); }} onCreated={refresh} userId={userId} />}
+      <Presence>{createMode && <CreateModal mode={createMode === true ? null : createMode} setMode={setCreateMode} spaces={data.spaces} friends={data.friends} presetSpace={presetSpace} onClose={() => { setCreateMode(false); setPresetSpace(null); }} onCreated={refresh} userId={userId} />}</Presence>
       <Onboarding userId={userId} onCreateSpace={() => actions.openCreate("space")} onAddFriend={() => setTab("inbox")} />
       <UniversalSearch open={searchOpen} onClose={() => setSearchOpen(false)} data={data} messages={messages} onOpenFriend={actions.openFriend} onOpenSpace={actions.openSpace} onOpenTab={setTab} />
       <ChatTools open={Boolean(chatToolTarget)} onClose={() => setChatToolTarget(null)} target={chatToolTarget?.target} kind={chatToolTarget?.kind} messages={messages} pinned={currentToolPinned} nickname={chatToolTarget?.kind === "dm" ? data.nicknames[chatToolTarget.target.id] : ""} onTogglePin={toggleCurrentPin} onNickname={saveCurrentNickname} onSchedule={scheduleCurrentMessage} muted={currentToolMuted} onMute={() => { const id = chatToolTarget.target.id; const mutedSpaces = { ...(getUxPrefs(userId).mutedSpaces || {}), [id]: !currentToolMuted }; updateUxPrefs(userId, { mutedSpaces }); setToast(!currentToolMuted ? "Space muted" : "Space unmuted"); }} />
-      {undoSend && <div className="undo-toast"><span>{undoSend.offline ? "Message queued" : "Message sent"}</span><button onClick={undoLastSend}>Undo</button></div>}
+      <Presence>{undoSend && <Surface kind="toast" className="undo-toast" onDismiss={() => setUndoSend(null)}><span>{undoSend.offline ? "Message queued" : "Message sent"}</span><button onClick={undoLastSend}>Undo</button></Surface>}</Presence>
       <CommandPalette friends={data.friends} spaces={data.spaces} onFriend={actions.openFriend} onSpace={actions.openSpace} onTab={(page) => { setTab(page); setSelectedFriend(null); setSelectedSpace(null); }} />
       <Toast message={toast} onClose={() => setToast("")} />
-    </main>
+    </>
   );
 }

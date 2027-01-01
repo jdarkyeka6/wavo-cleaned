@@ -4,6 +4,7 @@ import { AlertTriangle, Trash2, X } from 'lucide-react'
 import { supabase } from './supabaseClient'
 import { clearUserOfflineData } from './offline'
 import './account-deletion.css'
+import { Presence, Surface } from './motion'
 
 const HOST_ATTR = 'data-wavo-account-deletion-host'
 
@@ -121,7 +122,7 @@ export default function AccountDeletion() {
   )
 
   const deletionModal = open ? (
-    <div className="wavo-delete-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && close()}>
+    <Surface panel=".wavo-delete-modal" onDismiss={busy ? undefined : close} className="wavo-delete-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && close()}>
       <section className="wavo-delete-modal" role="dialog" aria-modal="true" aria-labelledby="wavo-delete-title">
         <div className="wavo-delete-header">
           <span className="wavo-delete-warning"><AlertTriangle size={22} /></span>
@@ -170,13 +171,13 @@ export default function AccountDeletion() {
           </button>
         </div>
       </section>
-    </div>
+    </Surface>
   ) : null
 
   return (
     <>
       {createPortal(accountCard, host)}
-      {deletionModal && createPortal(deletionModal, document.body)}
+      {createPortal(<Presence>{deletionModal}</Presence>, document.body)}
     </>
   )
 }

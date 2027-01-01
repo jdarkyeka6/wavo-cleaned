@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Search, MessageCircle, Users, Home, User, Command, CornerDownLeft } from 'lucide-react'
+import { Presence, Surface } from './motion'
 
 export default function CommandPalette({ friends, spaces, onFriend, onSpace, onTab }) {
   const [open, setOpen] = useState(false)
@@ -35,7 +36,7 @@ export default function CommandPalette({ friends, spaces, onFriend, onSpace, onT
   useEffect(() => setSelected(0), [query])
   return <>
     <button type="button" className="wavo-command-trigger" onClick={() => setOpen(true)} aria-label="Open quick search (Control K)"><Search size={17}/><span>Jump to…</span><kbd>Ctrl K</kbd></button>
-    {open && <div className="wavo-command-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) setOpen(false) }}>
+    <Presence>{open && <Surface panel=".wavo-command-dialog" onDismiss={() => setOpen(false)} className="wavo-command-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) setOpen(false) }}>
       <div className="wavo-command-dialog" role="dialog" aria-modal="true" aria-label="Quick navigation">
         <label><Command size={18}/><input ref={field} placeholder="Search chats, Spaces, pages…" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => {
           if (e.key === 'ArrowDown') { e.preventDefault(); setSelected((n) => Math.min(rows.length - 1, n + 1)) }
@@ -48,6 +49,6 @@ export default function CommandPalette({ friends, spaces, onFriend, onSpace, onT
         </div>
         <footer>↑ ↓ Navigate · Enter Open · Esc Close</footer>
       </div>
-    </div>}
+    </Surface>}</Presence>
   </>
 }

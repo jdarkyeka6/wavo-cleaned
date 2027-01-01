@@ -10,6 +10,7 @@ import {
 } from './push'
 import { isNativeApp, isIOS } from './lib/platform'
 import './notification-setup.css'
+import { Presence, Surface } from './motion'
 
 const DISMISSED_KEY = 'wavo_notification_prompt_dismissed'
 const PUSH_DISABLED_KEY = 'wavo_push_disabled'
@@ -200,12 +201,10 @@ export default function NotificationSetup() {
     setVisible(false)
   }
 
-  if (!visible && !toast) return null
-
   return (
     <>
-      {visible && (
-        <div className="wavo-notification-card" role="dialog" aria-label="Enable notifications">
+      <Presence>{visible && (
+        <Surface kind="toast" onDismiss={dismissPrompt} className="wavo-notification-card" role="dialog" aria-label="Enable notifications">
           <button
             className="wavo-notification-close"
             type="button"
@@ -233,11 +232,14 @@ export default function NotificationSetup() {
           >
             {busy ? 'Turning on…' : 'Turn on'}
           </button>
-        </div>
-      )}
+        </Surface>
+      )}</Presence>
 
-      {toast && (
-        <button
+      <Presence>{toast && (
+        <Surface
+          as="button"
+          kind="toast"
+          onDismiss={() => setToast(null)}
           type="button"
           className="wavo-push-toast"
           onClick={() => setToast(null)}
@@ -248,8 +250,8 @@ export default function NotificationSetup() {
             <strong>{toast.title}</strong>
             {toast.body && <small>{toast.body}</small>}
           </span>
-        </button>
-      )}
+        </Surface>
+      )}</Presence>
     </>
   )
 }

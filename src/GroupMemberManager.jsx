@@ -4,6 +4,7 @@ import { Check, Crown, Search, ShieldCheck, UserPlus, Users, X } from 'lucide-re
 import { supabase } from './supabaseClient'
 import { PUBLIC_PROFILES } from './lib/profileReads'
 import './group-member-manager.css'
+import { Presence, Surface } from './motion'
 
 function initial(name) {
   return String(name || '?').trim().slice(0, 1).toUpperCase()
@@ -198,8 +199,8 @@ export default function GroupMemberManager() {
     hero,
   )
 
-  const modal = open ? createPortal(
-    <div className="gmm-overlay" onClick={() => setOpen(false)}>
+  const modal = createPortal(
+    <Presence>{open && <Surface panel=".gmm-modal" onDismiss={() => setOpen(false)} className="gmm-overlay" onClick={() => setOpen(false)}>
       <section className="gmm-modal" role="dialog" aria-modal="true" aria-label={`${spaceName} members`} onClick={(event) => event.stopPropagation()}>
         <header className="gmm-header">
           <div className="gmm-title-wrap">
@@ -267,9 +268,9 @@ export default function GroupMemberManager() {
           <Check size={15} /> Changes apply immediately to this Space.
         </footer>
       </section>
-    </div>,
+    </Surface>}</Presence>,
     document.body,
-  ) : null
+  )
 
   return <>{entry}{modal}</>
 }

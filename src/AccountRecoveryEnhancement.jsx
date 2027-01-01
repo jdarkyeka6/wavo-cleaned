@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { CheckCircle2, ChevronRight, KeyRound, Mail, ShieldCheck, X } from 'lucide-react'
 import { supabase } from './supabaseClient'
 import './account-recovery.css'
+import { Presence, Surface } from './motion'
 
 const AUTH_HOST = 'data-wavo-account-recovery-auth-host'
 const PROFILE_HOST = 'data-wavo-account-recovery-profile-host'
@@ -33,13 +34,13 @@ function cleanRecoveryParams() {
 
 function Modal({ children, onClose, locked = false }) {
   return createPortal(
-    <div className="wavo-recovery-overlay" onMouseDown={(event) => !locked && event.target === event.currentTarget && onClose?.()}>
+    <Surface panel=".wavo-recovery-sheet" onDismiss={locked ? undefined : onClose} className="wavo-recovery-overlay" onMouseDown={(event) => !locked && event.target === event.currentTarget && onClose?.()}>
       <section className="wavo-recovery-sheet" role="dialog" aria-modal="true">
         <div className="wavo-recovery-grabber" />
         {!locked && <button className="wavo-recovery-close" type="button" onClick={onClose} aria-label="Close"><X size={18}/></button>}
         {children}
       </section>
-    </div>,
+    </Surface>,
     document.body,
   )
 }
@@ -230,16 +231,16 @@ export default function AccountRecoveryEnhancement() {
       profileHost,
     )}
 
-    {mode === 'forgot' && <Modal onClose={close}>
+    <Presence>{mode === 'forgot' && <Modal onClose={close}>
       <SheetHead icon={KeyRound} title="Reset your password" copy="Enter your Wavo username. If a verified recovery email is attached, Wavo will send a secure reset link."/>
       {!notice ? <form className="wavo-recovery-form" onSubmit={requestReset}>
         <label>Username<input autoCapitalize="none" autoCorrect="off" value={username} onChange={(e) => setUsername(e.target.value)} placeholder="Your Wavo username" required disabled={busy}/></label>
         {error && <div className="wavo-recovery-error">{error}</div>}
         <button className="wavo-recovery-primary" disabled={busy || !username.trim()}>{busy ? 'Sending…' : 'Send reset link'}</button>
       </form> : <div className="wavo-recovery-success"><Mail size={22}/><strong>Check your email</strong><p>{notice}</p></div>}
-    </Modal>}
+    </Modal>}</Presence>
 
-    {mode === 'reset-link' && <Modal onClose={() => { cleanRecoveryParams(); close() }} locked={!notice}>
+    <Presence>{mode === 'reset-link' && <Modal onClose={() => { cleanRecoveryParams(); close() }} locked={!notice}>
       <SheetHead icon={KeyRound} title={notice ? 'Password updated' : 'Create a new password'} copy={notice || 'Choose a new password for your Wavo account.'}/>
       {!notice && <form className="wavo-recovery-form" onSubmit={resetFromLink}>
         <label>New password<input type="password" autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} minLength={8} required disabled={busy} placeholder="At least 8 characters"/></label>
@@ -248,16 +249,16 @@ export default function AccountRecoveryEnhancement() {
         <button className="wavo-recovery-primary" disabled={busy || !newPassword || !confirmPassword}>{busy ? 'Updating…' : 'Update password'}</button>
       </form>}
       {notice && <button type="button" className="wavo-recovery-primary" onClick={() => { cleanRecoveryParams(); window.location.assign('/') }}>Back to Wavo</button>}
-    </Modal>}
+    </Modal>}</Presence>
 
-    {mode === 'verify-email' && <Modal onClose={close} locked={verifyState === 'working'}>
+    <Presence>{mode === 'verify-email' && <Modal onClose={close} locked={verifyState === 'working'}>
       <SheetHead icon={Mail} title="Verify recovery email" copy={verifyState === 'working' ? 'Checking your secure verification link…' : verifyState === 'done' ? 'Your recovery email is verified.' : 'Wavo could not verify this link.'}/>
       {verifyState === 'working' && <div className="wavo-recovery-loading">Verifying…</div>}
       {verifyState === 'done' && <div className="wavo-recovery-success"><CheckCircle2 size={24}/><strong>Recovery is ready</strong><p>You can now use this email to reset a forgotten password.</p><button className="wavo-recovery-primary" onClick={() => window.location.assign('/')}>Open Wavo</button></div>}
       {verifyState === 'error' && <div className="wavo-recovery-error">{error}</div>}
-    </Modal>}
+    </Modal>}</Presence>
 
-    {mode === 'recovery-email' && <Modal onClose={close}>
+    <Presence>{mode === 'recovery-email' && <Modal onClose={close}>
       <SheetHead icon={Mail} title="Recovery email" copy="Wavo will verify this address before it can be used for password resets. Your current password is required to change it."/>
       <form className="wavo-recovery-form" onSubmit={saveRecoveryEmail}>
         <label>Recovery email<input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" required disabled={busy}/></label>
@@ -266,9 +267,9 @@ export default function AccountRecoveryEnhancement() {
         {notice && <div className="wavo-recovery-notice">{notice}</div>}
         <button className="wavo-recovery-primary" disabled={busy || !email.trim() || !currentPassword}>{busy ? 'Sending…' : 'Verify recovery email'}</button>
       </form>
-    </Modal>}
+    </Modal>}</Presence>
 
-    {mode === 'change-password' && <Modal onClose={close}>
+    <Presence>{mode === 'change-password' && <Modal onClose={close}>
       <SheetHead icon={KeyRound} title="Change password" copy="Confirm your current password, then choose a new one."/>
       <form className="wavo-recovery-form" onSubmit={changePassword}>
         <label>Current password<input type="password" autoComplete="current-password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} required disabled={busy}/></label>
@@ -278,6 +279,6 @@ export default function AccountRecoveryEnhancement() {
         {notice && <div className="wavo-recovery-notice">{notice}</div>}
         <button className="wavo-recovery-primary" disabled={busy || !currentPassword || !newPassword || !confirmPassword}>{busy ? 'Changing…' : 'Change password'}</button>
       </form>
-    </Modal>}
+    </Modal>}</Presence>
   </>
 }

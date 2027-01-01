@@ -40,6 +40,7 @@ import {
   startChatGame,
 } from './togetherData'
 import './wavo-together.css'
+import { Presence, Surface } from './motion'
 
 const TABS = [
   ['now', 'Now', Radio],
@@ -218,8 +219,8 @@ export default function WavoTogether() {
         {incomingKnocks.length > 0 && <b>{incomingKnocks.length}</b>}
       </button>
 
-      {open && (
-        <div className="wt-layer" role="dialog" aria-modal="true" aria-label="Wavo Together">
+      <Presence>{open && (
+        <Surface panel=".wt-sheet" onDismiss={() => setOpen(false)} className="wt-layer" role="dialog" aria-modal="true" aria-label="Wavo Together">
           <div className="wt-sheet">
             <header className="wt-head">
               <div><span className="wt-kicker">WAVO TOGETHER</span><h2>Actually do stuff.</h2></div>
@@ -376,8 +377,8 @@ export default function WavoTogether() {
               )}
             </main>
           </div>
-        </div>
-      )}
+        </Surface>
+      )}</Presence>
     </>
   )
 }

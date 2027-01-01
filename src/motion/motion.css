@@ -1,0 +1,75 @@
+/* What the motion system needs from CSS. Movement itself is never written
+ * here: a CSS duration cannot be grabbed, reversed or redirected. */
+
+button, a, summary, label, [role="button"] {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+/* Nothing scrolls here, so a finger may wander off a button and come back. */
+.app-header, .bottom-nav, .chat-topbar { touch-action: none; }
+
+/* Colours may fade. Size, position and brightness belong to the springs. */
+button, a[href], summary, [role="button"] {
+  transition-property: color, background-color, border-color, opacity !important;
+}
+
+/* ---------- In front of the app ---------- */
+.wv-scrim {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+}
+
+[data-fluid][inert] { pointer-events: none !important; }
+
+/* ---------- A chat or Space over its list ---------- */
+.wv-deep,
+.wv-shade {
+  position: fixed;
+  inset: 0;
+}
+
+.wv-deep { z-index: 20; }
+.wv-deep > .app-shell { background: var(--bg, #071019); }
+.wv-deep[data-moving] { box-shadow: -12px 0 40px rgba(0, 0, 0, .34); }
+.wv-deep[inert] { pointer-events: none; }
+.wv-shade { z-index: 19; background: #000; opacity: 0; pointer-events: none; }
+
+/* The list underneath is one layer, so its own tab bar cannot rise above. */
+[data-fluid-base] { isolation: isolate; }
+
+/* ---------- Tab bar ---------- */
+.bottom-nav > .wv-pill {
+  position: absolute;
+  z-index: 0;
+  left: 0;
+  box-sizing: border-box;
+  border: 1px solid transparent;
+  background: rgba(50, 214, 255, .08);
+  pointer-events: none;
+}
+
+.bottom-nav > button { position: relative; z-index: 1; }
+
+:is(html[data-wavo-ui="mobile-web"], html[data-wavo-ui="mobile-app"]) .bottom-nav > .wv-pill {
+  border-color: color-mix(in srgb, var(--cyan) 16%, transparent);
+  background: linear-gradient(145deg, color-mix(in srgb, var(--blue) 26%, var(--panel-2)), color-mix(in srgb, var(--cyan) 11%, var(--panel-2)));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .035);
+}
+
+html .bottom-nav.bottom-nav > button.active,
+:is(html[data-wavo-ui="mobile-web"], html[data-wavo-ui="mobile-app"]) .bottom-nav.bottom-nav > button.active {
+  border-color: transparent !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+/* ---------- Small parts ---------- */
+.wv-spin { display: grid; place-items: center; }
+.toggle { transition: background-color .15s; }
+
+.pull-indicator { opacity: 0; }
+.pull-indicator.refreshing svg { animation: wv-turn .9s linear infinite; }
+@keyframes wv-turn { to { transform: rotate(360deg); } }

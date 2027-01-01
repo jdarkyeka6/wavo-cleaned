@@ -10,6 +10,7 @@ import { rankWavesFeed } from './wavesRecommendations'
 import { useWavesWatchSignals } from './wavesWatchSignals'
 import WavesCuratedManager from './WavesCuratedManager'
 import { isNativeApp } from './lib/platform'
+import { Presence, Surface } from './motion'
 
 const VIDEO_LIMIT_BYTES = 50 * 1024 * 1024
 const VIDEO_LIMIT_MS = 5 * 60_000
@@ -196,7 +197,7 @@ function Upload({ userId, onClose, onCreated }) {
     }
   }
 
-  return <div className="video-wave-modal" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) onClose() }}>
+  return <Surface panel=".video-wave-upload" onDismiss={busy ? undefined : onClose} className="video-wave-modal" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) onClose() }}>
     <form className="video-wave-upload" onSubmit={publish}>
       <div className="video-wave-sheet-title"><strong>New video Wave</strong><button type="button" onClick={onClose} disabled={busy} aria-label="Close"><X /></button></div>
       {preview ? <video className="video-wave-upload-preview" src={preview} playsInline controls /> : <label className="video-wave-upload-picker"><Plus size={28} /> Choose a video<input type="file" accept="video/mp4,video/quicktime,.mp4,.mov" onChange={(event) => setFile(event.target.files?.[0] || null)} /></label>}
@@ -206,7 +207,7 @@ function Upload({ userId, onClose, onCreated }) {
       {error && <p className="video-waves-form-error" role="alert">{error}</p>}
       <button className="video-waves-primary" type="submit" disabled={!file || busy}>{busy ? 'Publishing…' : 'Publish Wave'}</button>
     </form>
-  </div>
+  </Surface>
 }
 
 function VideoCard({ post, userId, active, muted, setMuted, onLike, onShare, onReply, saved, onSave, onSignal, onReport }) {
@@ -377,7 +378,7 @@ function Reply({ post, userId, onClose, onSent }) {
     }
   }
 
-  return <div className="video-wave-modal" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
+  return <Surface panel=".video-wave-reply" onDismiss={onClose} className="video-wave-modal" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
     <form className="video-wave-reply" onSubmit={submit}>
       <div className="video-wave-sheet-title"><strong>Reply to @{post.author?.username || 'creator'}</strong><button type="button" onClick={onClose} aria-label="Close"><X /></button></div>
       <p>Your reply is sent as a private Wavo message, not a public comment.</p>
@@ -385,7 +386,7 @@ function Reply({ post, userId, onClose, onSent }) {
       {error && <p className="video-waves-form-error" role="alert">{error}</p>}
       <button className="video-waves-primary" disabled={!message.trim() || busy}><Send size={16} /> {busy ? 'Sending…' : 'Send reply'}</button>
     </form>
-  </div>
+  </Surface>
 }
 
 export default function VideoWavesPage() {
@@ -764,17 +765,17 @@ export default function VideoWavesPage() {
           : null}
       </div>)}
     </section>
-    {uploadOpen && <Upload userId={userId} onClose={() => setUploadOpen(false)} onCreated={refresh} />}
-    {reportPost && <div className="video-wave-modal" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setReportPost(null) }}>
+    <Presence>{uploadOpen && <Upload userId={userId} onClose={() => setUploadOpen(false)} onCreated={refresh} />}</Presence>
+    <Presence>{reportPost && <Surface panel=".video-wave-reply" onDismiss={() => setReportPost(null)} className="video-wave-modal" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setReportPost(null) }}>
       <div className="video-wave-reply">
         <div className="video-wave-sheet-title"><strong>Report this video</strong><button type="button" onClick={() => setReportPost(null)} aria-label="Close"><X /></button></div>
         <p>Choose the closest reason. The video stays up unless moderation takes action.</p>
         {['unsafe','sexual','violence','hate','harassment','privacy','spam','copyright','other'].map((reason) =>
           <button className="video-waves-secondary" type="button" key={reason} onClick={() => reportVideo(reportPost, reason)}>{reason[0].toUpperCase() + reason.slice(1)}</button>)}
       </div>
-    </div>}
-    {replyPost && <Reply post={replyPost} userId={userId} onClose={() => setReplyPost(null)}
-      onSent={() => { setReplyPost(null); setToast('Reply sent in Wavo messages') }} />}
-    {toast && <button className="video-wave-toast" onClick={() => setToast('')} role="status">{toast}</button>}
+    </Surface>}</Presence>
+    <Presence>{replyPost && <Reply post={replyPost} userId={userId} onClose={() => setReplyPost(null)}
+      onSent={() => { setReplyPost(null); setToast('Reply sent in Wavo messages') }} />}</Presence>
+    <Presence>{toast && <Surface as="button" kind="toast" onDismiss={() => setToast('')} className="video-wave-toast" onClick={() => setToast('')} role="status">{toast}</Surface>}</Presence>
   </main>
 }

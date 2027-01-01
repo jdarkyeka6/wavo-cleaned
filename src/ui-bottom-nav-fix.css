@@ -102,14 +102,7 @@
   font-size: 11px !important;
   font-weight: 760 !important;
   letter-spacing: .01em !important;
-  transition: transform .28s cubic-bezier(.2,.85,.25,1.12), opacity .16s ease, scale .16s ease !important;
-  scale: .98 !important;
-  will-change: transform, opacity !important;
-}
-
-:is(html[data-wavo-ui="mobile-web"], html[data-wavo-ui="mobile-app"]) .pull-shell:active .pull-indicator {
-  transition: transform .045s linear, opacity .06s linear !important;
-  scale: 1 !important;
+  transition: none !important;
 }
 
 :is(html[data-wavo-ui="mobile-web"], html[data-wavo-ui="mobile-app"]) .pull-indicator svg {

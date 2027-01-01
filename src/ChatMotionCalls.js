@@ -4,6 +4,7 @@ import { supabase } from './supabaseClient'
 import { PUBLIC_PROFILES } from './lib/profileReads'
 import { createCall, getOpenCalls, updateCallStatus } from './callData'
 import './chat-motion-calls.css'
+import { Presence, Surface } from './motion'
 
 const ICE_SERVERS = [
   { urls: 'stun:stun.l.google.com:19302' },
@@ -384,115 +385,9 @@ export default function ChatMotionCalls() {
   }
 
   useEffect(() => {
-    let chat = null
     let button = null
-    let swipeCleanup = null
-
-    function installSwipe(screen) {
-      if (!screen || screen.dataset.wavoSwipeBack === '1') return () => {}
-      screen.dataset.wavoSwipeBack = '1'
-      let pointerId = null
-      let startX = 0
-      let startY = 0
-      let startAt = 0
-      let dragging = false
-      let lastDx = 0
-
-      function resetClasses() {
-        screen.classList.remove('wavo-chat-swiping', 'wavo-chat-swipe-reset', 'wavo-chat-swipe-leaving')
-        screen.style.removeProperty('--wavo-chat-drag')
-        screen.style.removeProperty('--wavo-chat-progress')
-      }
-
-      function onDown(event) {
-        if (event.pointerType === 'mouse' || event.clientX > 34 || activeCallRef.current) return
-        pointerId = event.pointerId
-        startX = event.clientX
-        startY = event.clientY
-        startAt = performance.now()
-        dragging = false
-        lastDx = 0
-        try { screen.setPointerCapture(pointerId) } catch {}
-      }
-
-      function onMove(event) {
-        if (pointerId !== event.pointerId) return
-        const dx = Math.max(0, event.clientX - startX)
-        const dy = Math.abs(event.clientY - startY)
-        if (!dragging) {
-          if (dx < 6) return
-          if (dy > dx * 0.9) {
-            pointerId = null
-            return
-          }
-          dragging = true
-          screen.classList.add('wavo-chat-swiping')
-        }
-        lastDx = Math.min(window.innerWidth, dx)
-        const progress = Math.min(1, lastDx / Math.max(1, window.innerWidth))
-        screen.style.setProperty('--wavo-chat-drag', `${lastDx}px`)
-        screen.style.setProperty('--wavo-chat-progress', String(progress))
-        event.preventDefault()
-      }
-
-      function onUp(event) {
-        if (pointerId !== event.pointerId) return
-        const elapsed = Math.max(1, performance.now() - startAt)
-        const velocity = lastDx / elapsed
-        pointerId = null
-        if (!dragging) return
-        dragging = false
-
-        const complete = lastDx > Math.min(120, window.innerWidth * 0.28) || velocity > 0.55
-        if (complete) {
-          screen.classList.remove('wavo-chat-swiping')
-          screen.classList.add('wavo-chat-swipe-leaving')
-          screen.style.setProperty('--wavo-chat-drag', `${window.innerWidth}px`)
-          window.setTimeout(() => {
-            const back = screen.querySelector('.chat-topbar > button:first-child')
-            back?.click()
-            resetClasses()
-          }, 185)
-        } else {
-          screen.classList.remove('wavo-chat-swiping')
-          screen.classList.add('wavo-chat-swipe-reset')
-          screen.style.setProperty('--wavo-chat-drag', '0px')
-          screen.style.setProperty('--wavo-chat-progress', '0')
-          window.setTimeout(resetClasses, 210)
-        }
-      }
-
-      function onCancel() {
-        pointerId = null
-        dragging = false
-        screen.classList.add('wavo-chat-swipe-reset')
-        screen.style.setProperty('--wavo-chat-drag', '0px')
-        window.setTimeout(resetClasses, 210)
-      }
-
-      screen.addEventListener('pointerdown', onDown)
-      screen.addEventListener('pointermove', onMove, { passive: false })
-      screen.addEventListener('pointerup', onUp)
-      screen.addEventListener('pointercancel', onCancel)
-
-      return () => {
-        delete screen.dataset.wavoSwipeBack
-        screen.removeEventListener('pointerdown', onDown)
-        screen.removeEventListener('pointermove', onMove)
-        screen.removeEventListener('pointerup', onUp)
-        screen.removeEventListener('pointercancel', onCancel)
-        resetClasses()
-      }
-    }
 
     function syncChatChrome() {
-      const nextChat = document.querySelector('.chat-screen')
-      if (nextChat !== chat) {
-        swipeCleanup?.()
-        chat = nextChat
-        swipeCleanup = installSwipe(chat)
-      }
-
       const topbar = document.querySelector('.chat-topbar')
       if (!topbar) {
         if (button) button.remove()
@@ -520,7 +415,6 @@ export default function ChatMotionCalls() {
 
     return () => {
       observer.disconnect()
-      swipeCleanup?.()
       if (button) button.remove()
       document.querySelector('.chat-topbar')?.classList.remove('wavo-call-ready')
     }
@@ -599,7 +493,7 @@ export default function ChatMotionCalls() {
   }, [activeCall, phase])
 
   const incomingOverlay = incomingCall && !activeCall
-    ? h('div', { className: 'wavo-incoming-call', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Incoming video call' },
+    ? h(Surface, { panel: '.wavo-incoming-call-card', className: 'wavo-incoming-call', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Incoming video call' },
         h('div', { className: 'wavo-incoming-call-card' },
           h('button', { className: 'wavo-call-close', onClick: declineIncoming, 'aria-label': 'Dismiss call' }, h(X, { size: 20 })),
           h('div', { className: 'wavo-call-avatar' }, incomingCall.peer?.avatar_url
@@ -617,7 +511,7 @@ export default function ChatMotionCalls() {
     : null
 
   const activeOverlay = activeCall
-    ? h('div', { className: 'wavo-video-call', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Video call' },
+    ? h(Surface, { kind: 'cover', className: 'wavo-video-call', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Video call' },
         h('video', { ref: remoteVideoRef, className: `wavo-remote-video${remoteReady ? ' ready' : ''}`, autoPlay: true, playsInline: true }),
         h('div', { className: 'wavo-call-backdrop' }),
         h('div', { className: 'wavo-call-head' },
@@ -648,8 +542,12 @@ export default function ChatMotionCalls() {
     : null
 
   const errorToast = error
-    ? h('button', { className: 'wavo-call-error', onClick: () => setError('') }, error)
+    ? h(Surface, { as: 'button', kind: 'toast', onDismiss: () => setError(''), className: 'wavo-call-error', onClick: () => setError('') }, error)
     : null
 
-  return h('div', { className: 'wavo-chat-motion-root' }, incomingOverlay, activeOverlay, errorToast)
+  return h('div', { className: 'wavo-chat-motion-root' },
+    h(Presence, null, incomingOverlay),
+    h(Presence, null, activeOverlay),
+    h(Presence, null, errorToast),
+  )
 }

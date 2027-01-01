@@ -38,16 +38,11 @@
   box-shadow: none !important;
 }
 
-.composer .composer-tool:active {
-  transform: scale(.96);
-}
-
 .composer .plus-trigger {
-  transition: transform .18s ease, background .18s ease, color .18s ease;
+  transition: background .18s ease, color .18s ease;
 }
 
 .composer .plus-trigger.open {
-  transform: rotate(45deg);
   background: rgba(107,126,255,.18) !important;
   color: #aeeeff;
 }

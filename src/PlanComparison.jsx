@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Check, Crown, Gem, Sparkles, X, Zap } from 'lucide-react'
 import './plan-comparison.css'
+import { Presence, Surface } from './motion'
 
 const HOST_ATTR = 'data-wavo-plan-compare-host'
 
@@ -98,8 +99,8 @@ export default function PlanComparison() {
       host,
     )}
 
-    {open && createPortal(
-      <div className="wpc-backdrop" role="presentation" onMouseDown={(event) => {
+    {createPortal(
+      <Presence>{open && <Surface panel=".wpc-modal" onDismiss={() => setOpen(false)} className="wpc-backdrop" role="presentation" onMouseDown={(event) => {
         if (event.target === event.currentTarget) setOpen(false)
       }}>
         <section className="wpc-modal" role="dialog" aria-modal="true" aria-labelledby="wpc-title">
@@ -160,7 +161,7 @@ export default function PlanComparison() {
             <button type="button" onClick={() => setOpen(false)}>Done</button>
           </footer>
         </section>
-      </div>,
+      </Surface>}</Presence>,
       document.body,
     )}
   </>

@@ -22,6 +22,7 @@ import {
   voiceSupported,
 } from "./useVoiceRecorder";
 import "./restored-chat.css";
+import { Presence, Spin, Surface } from './motion';
 
 const GIPHY_API_KEY = import.meta.env.VITE_GIPHY_API_KEY;
 const TIDETRACTS_URL = import.meta.env.VITE_TIDETRACTS_URL || "https://tidetracts.lol";
@@ -478,8 +479,8 @@ export function ChatComposer({ userId, friend = null, space = null, value, onCha
         </div>)}</div>
         <button type="button" className="wavo-file-send" onClick={sendDroppedFiles} disabled={busy}>{busy ? "Uploading…" : "Send files"}</button>
       </div>}
-      {toolsOpen && (
-        <section className="composer-plus-menu" aria-label="Add to chat">
+      <Presence>{toolsOpen && (
+        <Surface as="section" kind="pop" origin="24px 100%" className="composer-plus-menu" aria-label="Add to chat">
           <div className="composer-plus-head"><strong>Add to chat</strong><button type="button" onClick={() => setToolsOpen(false)} aria-label="Close add menu"><X size={17} /></button></div>
           <div className="composer-plus-grid">
             <button type="button" onClick={() => mediaInputRef.current?.click()} disabled={busy}><span className="plus-tile-icon"><Images size={20} /></span><span><strong>Photo or video</strong><small>Share from this device</small></span></button>
@@ -487,11 +488,11 @@ export function ChatComposer({ userId, friend = null, space = null, value, onCha
             <button type="button" onClick={openGifPicker} disabled={busy}><span className="plus-tile-icon"><ImageIcon size={20} /></span><span><strong>GIF</strong><small>Search GIPHY</small></span></button>
             <button type="button" className="tidetracts-plus-tile" onClick={openTideTracts} disabled={busy}><span className="plus-tile-icon"><FileText size={20} /></span><span><strong>TideTracts</strong><small>Create a contract to sign</small></span></button>
           </div>
-        </section>
-      )}
+        </Surface>
+      )}</Presence>
 
-      {gifOpen && (
-        <section className="gif-picker" aria-label="GIF picker">
+      <Presence>{gifOpen && (
+        <Surface as="section" kind="pop" origin="24px 100%" className="gif-picker" aria-label="GIF picker">
           <div className="gif-picker-head">
             <form onSubmit={(e) => { e.preventDefault(); loadGifs(); }}>
               <Search size={17} />
@@ -508,13 +509,13 @@ export function ChatComposer({ userId, friend = null, space = null, value, onCha
             {!gifBusy && !gifs.length && <div className="gif-status">No GIFs found.</div>}
           </div>
           <small className="gif-credit">Powered by GIPHY</small>
-        </section>
-      )}
+        </Surface>
+      )}</Presence>
 
       <form className="composer dm-composer restored-composer" onPaste={pasteImages} onSubmit={(event) => { setToolsOpen(false); onSubmit(event); }}>
         <input ref={mediaInputRef} className="attachment-input" type="file" onChange={chooseFile} accept="image/*,video/*" />
         <input ref={fileInputRef} className="attachment-input" type="file" onChange={chooseFile} accept=".pdf,.txt,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.zip" />
-        <button type="button" className={`composer-tool plus-trigger ${toolsOpen ? "open" : ""}`} onClick={() => { setGifOpen(false); setToolsOpen((open) => !open); }} disabled={busy} aria-label="Add to chat"><Plus size={21} /></button>
+        <button type="button" className={`composer-tool plus-trigger ${toolsOpen ? "open" : ""}`} onClick={() => { setGifOpen(false); setToolsOpen((open) => !open); }} disabled={busy} aria-label="Add to chat"><Spin degrees={toolsOpen ? 45 : 0}><Plus size={21} /></Spin></button>
         <input value={value} onChange={(e) => onChange(e.target.value)} placeholder={`Message ${targetName}`} />
         {value?.trim() ? (
           <button className="composer-send" type="submit" disabled={busy} aria-label="Send message"><Send size={18} /></button>

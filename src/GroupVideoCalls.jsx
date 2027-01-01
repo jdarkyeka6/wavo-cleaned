@@ -5,6 +5,7 @@ import { supabase } from './supabaseClient'
 import { PUBLIC_PROFILES } from './lib/profileReads'
 import { getSpaces } from './wavoData'
 import './group-video-calls.css'
+import { Presence, Surface } from './motion'
 
 const MAX_PARTICIPANTS = 6
 const ICE_SERVERS = [
@@ -451,8 +452,8 @@ export default function GroupVideoCalls() {
   return (
     <>
       {launcher}
-      {joinedRoom && (
-        <div className="wavo-group-video-layer" role="dialog" aria-modal="true" aria-label="Group video call">
+      <Presence>{joinedRoom && (
+        <Surface kind="cover" className="wavo-group-video-layer" role="dialog" aria-modal="true" aria-label="Group video call">
           <header>
             <div><span>SPACE VIDEO CALL</span><strong>{selectedSpace?.name || 'Wavo Space'}</strong><small><Users size={13} /> {peerIds.length + 1} connected · up to {MAX_PARTICIPANTS}</small></div>
             {error && <p>{error}</p>}
@@ -473,9 +474,9 @@ export default function GroupVideoCalls() {
             <button className={cameraOff ? 'is-off' : ''} onClick={toggleCamera} aria-label={cameraOff ? 'Turn camera on' : 'Turn camera off'}>{cameraOff ? <VideoOff /> : <Video />}</button>
             <button className="hangup" onClick={() => leaveJoinedRoom()} aria-label="Leave group call"><PhoneOff /></button>
           </div>
-        </div>
-      )}
-      {!joinedRoom && error && <button className="wavo-group-call-error" onClick={() => setError('')}>{error}</button>}
+        </Surface>
+      )}</Presence>
+      <Presence>{!joinedRoom && error && <Surface as="button" kind="toast" onDismiss={() => setError('')} className="wavo-group-call-error" onClick={() => setError('')}>{error}</Surface>}</Presence>
     </>
   )
 }

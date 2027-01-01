@@ -23,6 +23,7 @@ import {
   stopTemporaryLocation,
 } from './phase3Data'
 import './phase3.css'
+import { Presence, Surface } from './motion'
 
 const TABS = [
   ['meet', 'Meet', MapPin],
@@ -275,8 +276,8 @@ export default function Phase3Hub() {
         <Sparkles size={17} /><span>More</span>
       </button>
 
-      {open && (
-        <div className="p3-layer" role="dialog" aria-modal="true" aria-label="Wavo Meet Games and Recap">
+      <Presence>{open && (
+        <Surface panel=".p3-sheet" onDismiss={() => setOpen(false)} className="p3-layer" role="dialog" aria-modal="true" aria-label="Wavo Meet Games and Recap">
           <div className="p3-sheet">
             <header className="p3-head">
               <div><span>WAVO+</span><h2>Meet. Play. Remember.</h2></div>
@@ -348,8 +349,8 @@ export default function Phase3Hub() {
               )}
             </main>
           </div>
-        </div>
-      )}
+        </Surface>
+      )}</Presence>
     </>
   )
 }
